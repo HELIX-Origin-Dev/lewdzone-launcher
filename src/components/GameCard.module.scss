@@ -63,9 +63,11 @@
 
 .topBadges {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  right: 8px;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 8px 8px 20px;
+  background: linear-gradient(180deg, rgba(8, 9, 14, 0.72) 0%, transparent 100%);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -85,7 +87,8 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 11px;
-  color: $text-secondary;
+  font-weight: 600;
+  color: rgba(244, 244, 248, 0.92);
 }
 
 .body {

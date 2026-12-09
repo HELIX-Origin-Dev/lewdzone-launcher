@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectRun, IS_WIN, log, ROOT_DIR, runScript } from '../_common.mjs';
 
-const ICON_PNG = path.join(ROOT_DIR, 'build', 'icons', 'source-512.png');
+const ICON_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lewdzone-launcher-master.png');
 const PREVIEW_JPG = path.join(ROOT_DIR, 'docs', 'images', 'preview-discover-sfw.jpg');
 const OUT_PNG = path.join(ROOT_DIR, '.github', 'social-preview.png');
+const BRAND_SOCIAL_PNG = path.join(ROOT_DIR, '.github', 'branding', 'social', 'github-social-preview-1280x640.png');
 
 export function generateSocialPreview() {
   if (!IS_WIN) {
@@ -196,6 +197,9 @@ try {
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
     stdio: 'inherit',
   });
+
+  fs.mkdirSync(path.dirname(BRAND_SOCIAL_PNG), { recursive: true });
+  fs.copyFileSync(OUT_PNG, BRAND_SOCIAL_PNG);
 
   log.ok(`Generated .github/social-preview.png (1280x640, ${fs.statSync(OUT_PNG).size} bytes)`);
 }

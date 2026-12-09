@@ -4,6 +4,13 @@
 
 # LewdZone Launcher
 
+<p>
+  <a href="https://github.com/HELIX-Origin-Dev/lewdzone-launcher/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lewdzone-launcher/ci.yml?branch=main&amp;label=CI&amp;style=flat-square&amp;labelColor=090b12" alt="CI" height="22" /></a>
+  <a href="https://lewdzone-launcher.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lewdzone-launcher/pages.yml?branch=main&amp;label=Docs&amp;style=flat-square&amp;labelColor=090b12" alt="Docs" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases"><img src="https://img.shields.io/github/v/release/HELIX-Origin-Dev/lewdzone-launcher?display_name=tag&amp;label=Release&amp;style=flat-square&amp;labelColor=090b12&amp;color=f43f5e" alt="Release" height="22" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=flat-square&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
+</p>
+
 A clean, modern desktop game storefront, multi-host download manager, and game library launcher powered by [LewdZone.com](https://lewdzone.com/) — with zero accounts required, automated transfer link handling, built-in AdShield protection, automatic archive extraction, and engine-aware launching.
 
 ## Preview

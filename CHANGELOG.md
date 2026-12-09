@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
+### Changed
+- Updated all desktop, web, Electron tray, Windows NSIS/Portable, macOS `.icns`, Linux, mdBook, and Android launcher icons plus installer artwork and `.github/social-preview.png` to use the custom **HELIX Origin** framed branding logo instead of the legacy transparent official emblem.
+- Standardized repository README badges to `height="22"` `shields.io` `flat-square` HTML tags and aligned `docs/css/custom.css` tokens to the canonical **HELIX Origin** palette.
+
+### Fixed
+- Improved legibility of engine, status, and installed overlay badges on `GameCard` cover images by adding a top gradient scrim and high-contrast frosted dark pill backing so tags remain sharp over bright/light cover art.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
@@ -34,5 +43,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Propagated optional Credentials Vault cookies across multi-step FileKnot and Transfaze resolution requests.
 - Cleaned stale queue IDs on download removal/clear and unified all UI accent styles onto live `--lz-accent*` CSS custom properties.
 
-[Unreleased]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases/tag/v0.1.0

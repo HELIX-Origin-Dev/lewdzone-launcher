@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectRun, IS_WIN, log, ROOT_DIR, runScript } from '../_common.mjs';
 
-const SOURCE_PNG = path.join(ROOT_DIR, 'build', 'icons', 'source-512.png');
+const SOURCE_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lewdzone-launcher-master.png');
 const OUT_DIR = path.join(ROOT_DIR, 'build', 'installer');
 
 export function generateInstallerArtwork() {

@@ -1,6 +1,6 @@
 {
   "name": "lewdzone-launcher",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Clean desktop storefront, download manager, and game library launcher for LewdZone",
   "homepage": "https://lewdzone-launcher.helix-origin.club/",
   "repository": {
@@ -167,7 +167,7 @@
       ]
     },
     "mac": {
-      "icon": "build/icons/png/1024x1024.png",
+      "icon": "build/icons/icon.icns",
       "category": "public.app-category.games",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,

@@ -52,14 +52,22 @@ export const GameCard: React.FC<GameCardProps> = ({ game, compact = false, listM
         )}
         <div className={styles.topBadges}>
           <div style={{ display: 'flex', gap: 5 }}>
-            {game.engine && <Badge tone="neutral">{game.engine}</Badge>}
+            {game.engine && (
+              <Badge overlay tone="neutral">
+                {game.engine}
+              </Badge>
+            )}
             {installed && (
-              <Badge tone="success">
+              <Badge overlay tone="success">
                 <CheckCircle2 size={11} /> Installed
               </Badge>
             )}
           </div>
-          {game.state && <Badge tone={getGameStateTone(game.state)}>{game.state}</Badge>}
+          {game.state && (
+            <Badge overlay tone={getGameStateTone(game.state)}>
+              {game.state}
+            </Badge>
+          )}
         </div>
 
         {(game.views || images.length > 1) && (
