@@ -6,38 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Added
-- Initial modular Electron + React + TypeScript + Modular SCSS desktop storefront & game launcher.
-- Live LewdZone storefront parser (`Discover`, `Browse Catalog`, `Game Detail`) with TTL caching.
-- Automated `/go/#t=v1` transfer token decoder and `/go/api.php` resolver with `\r` and MEGA `/aff/` sanitization.
-- Two-Tier Download Engine supporting Tier 1 native API/direct resolvers (`Pixeldrain`, `Gofile`, `MEGA`, `Anonzip`, `Catbox`, `FileKnot`, `Transfaze`) and Tier 2 ad-blocked Safe Download View (`Buzzheavier`, `MediaFire`, `Vikingfile`, `AkiraBox`, `DataNodes`, `Workupload`, `UploadHaven`, `UploadNow`, `Mixdrop`).
-- Multi-layer **AdShield** combining EasyList/EasyPrivacy, custom LewdZone/file-host rules, popup killer, and top-level navigation guards.
-- Automated `7za` archive extraction (`.zip`, `.7z`, `.rar`, multi-part split archives) with anti Zip-Slip checks.
-- Game Library with engine-aware executable discovery, native & in-app HTML/Web launching, playtime tracking, favorites, local imports, update checks, and SFW cover blur toggle.
-- Custom Library Collections & Shelves (filterable collection pills + create/delete custom shelves + per-game assignment).
-- Engine-aware Save-Game Backup & Restore (`electron/services/saveManager.ts`) supporting Ren'Py, RPG Maker, Unity, Wolf RPG, and custom save paths, with automatic pre-update snapshots and in-place local save preservation.
-- HTTP `Range` & MEGA byte-offset Download Pause/Resume with `.part` retention and persistent queue recovery across app restarts.
-- Dynamic Live Tag Sync fetching all 118+ catalog tags from LewdZone into local cache.
-- OS-standard AppData/LocalAppData/XDG directories (no `Documents` clutter) and full multi-size app branding icons generated from LewdZone's 512×512 favicon.
-- Modular `scripts/` (`.mjs` + `_common.mjs`) with `primary::secondary::trinary` npm commands and Windows/macOS/Linux/Android/ADB cross-platform support.
-- Concurrent download queue scheduler (`maxConcurrentDownloads` 1–4) with queue priority reordering.
-- Dynamic token-bucket bandwidth speed limiter (`electron/services/throttle.ts`) applying live to HTTP & MEGA streams.
-- 1-click Walkthrough & Mod auto-installer (`electron/services/modInstaller.ts`) with Ren'Py `game/` placement and RPG Maker `Game.ini` RTP diagnostics.
-- Session-scoped live Mirror Health cache (`electron/services/mirrorHealth.ts`) speeding up Smart Install failover and surfacing health badges in Mirror Picker.
-- OS-encrypted local Host Credentials Vault (`electron/services/credentialsVault.ts` via Electron `safeStorage`) for optional Pixeldrain, Gofile, FileKnot, and Transfaze tokens.
-- System Tray with minimize-to-tray background downloads and native OS completion notifications.
-- Live Theme Accent Presets (`Crimson`, `LZ Cyan`, `Violet`, `Emerald`, `Amber`) and Grid / Compact List view modes in Catalog and Library.
-- Optional Launch Privacy PIN Lock (salted SHA-256) and global `Ctrl+Shift+B` Boss Key (instant blur & hide).
-- Multi-OS GitHub Actions CI (`.github/workflows/ci.yml`) and Release Packaging (`.github/workflows/release.yml`) workflows with `PAT_TOKEN` authentication, automated Windows Authenticode signing (`WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`, `WINDOWS_CODESIGN_CERT_THUMBPRINT`), and Android APK packaging.
-- Modular mdBook documentation site (`book.toml`, `docs/SUMMARY.md`, `docs/index.md`, `docs/user/*`, `docs/developer/*`, `docs/CNAME`, canonical `docs/css/custom.css` layout/Mermaid fixes) deployed via `.github/workflows/pages.yml` with `PAT_TOKEN` to `https://lewdzone-launcher.helix-origin.club/`.
-- Cross-platform OS security hardening (`electron/services/security.ts`, `build/entitlements.mac.plist`, `SECURITY.md`): full Electron renderer `sandbox: true`, global `<webview>` block, session permission & device-permission denial, main-window navigation lock, directory-only `openFolder`, Windows `asInvoker` least-privilege NSIS + Authenticode SHA-256 signing, macOS Hardened Runtime + ATS HTTPS-only entitlements, Linux `0700`/`0600` vault file permissions, and Android 11–16+ Scoped Storage / `PackageInstaller.Session` / HTTPS-only `network_security_config.xml` / backup exclusion rules.
-- Native Android Companion App (`capacitor.config.ts`, `android/`, `src/platform/`): reuses `src/` React + Modular SCSS UI with responsive mobile bottom navigation bar and safe-area insets, shared `shared/lewdzoneParser.ts` & `shared/transfer.ts` logic, `CapacitorHttp` native fetching, and custom Android `LewdZoneNativePlugin` + `SafeDownloadActivity` (native streaming downloads, `FileProvider` APK install intent, package launch, and mobile AdShield WebView).
-- GitHub repository health files (`README.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue/PR templates).
+- Initial modular Electron + React 19 + TypeScript + Modular SCSS desktop storefront, multi-host download manager, and game library launcher for LewdZone.
+- Live storefront browsing (`Discover`, `Browse Catalog`, `Game Detail`) across 24,200+ titles with TTL caching, screenshot lightbox galleries, ratings, sanitized changelogs, related games, and 118+ dynamically synced catalog tags.
+- Automated `/go/#t=v1` transfer token decoder and `/go/api.php` resolver with trailing `\r` and MEGA `/aff/` URL sanitization.
+- Two-Tier Download Engine supporting Tier 1 native API/direct resolvers (`Pixeldrain` with SHA-256, `Gofile` with MD5, `MEGA`, `Anonzip` with SHA-256, `Catbox`, `FileKnot`, `Transfaze`) and Tier 2 ad-blocked Safe Download View (`Buzzheavier`, `MediaFire`, `Vikingfile`, `AkiraBox`, `DataNodes`, `Workupload`, `UploadHaven`, `UploadNow`, `Mixdrop`).
+- Concurrent download queue scheduler (`maxConcurrentDownloads` 1–4), queue priority reordering, HTTP `Range` & MEGA byte-offset pause/resume with `.part` persistence, live token-bucket bandwidth speed limiter, Smart Install failover, split-part archive group installs, and session-scoped Live Mirror Health indicators.
+- Automated `7za` archive extraction (`.zip`, `.7z`, `.rar`, multi-part split archives) with anti Zip-Slip validation and Unix permission restoration.
+- Cross-platform Game Library with engine-aware executable discovery (Windows, macOS, Linux, Android ADB sideloading, HTML/Web, CG Packs), playtime tracking, custom Collections & Shelves, local game imports, update checks, and 1-click Walkthrough & Mod installation with RPG Maker `Game.ini` RTP diagnostics.
+- Engine-aware Save-Game Backup & Restore (`Ren'Py`, `RPG Maker`, `Unity`, `Wolf RPG`, custom folders) with automatic pre-update snapshots and in-place local save preservation.
+- Privacy & UX controls: System Tray with minimize-to-tray background downloads, native completion notifications, SFW Cover Blur toggle, salted SHA-256 Launch Privacy PIN Lock, global `Ctrl+Shift+B` Boss Key, 5 live CSS-variable Theme Accent Presets (`Crimson`, `LZ Cyan`, `Violet`, `Emerald`, `Amber`), and Grid / Compact List view modes.
+- OS-encrypted local Host Credentials Vault (`safeStorage` DPAPI / Keychain / Secret Service) for optional Pixeldrain, Gofile, FileKnot, and Transfaze credentials.
+- Native Android Companion App (`capacitor.config.ts`, `android/`, `src/platform/`) reusing the shared React + Modular SCSS UI and shared HTML/transfer parsers, with responsive bottom navigation, `CapacitorHttp`, custom `LewdZoneNativePlugin` streaming downloader, modern `PackageInstaller.Session` APK installer, and mobile AdShield `SafeDownloadActivity`.
+- Branded desktop installers: Windows NSIS Setup + Portable (with custom `sidebar.bmp`/`header.bmp`, `installer.nsh`, and Defender-safe retry signing hook `win-sign.cjs`), macOS DMG + ZIP (with custom drag-to-Applications backdrop and Hardened Runtime), and Linux AppImage + DEB.
+- Modular `scripts/` (`.mjs` + `_common.mjs`) with `primary::secondary::trinary` commands, multi-OS GitHub Actions CI & signed Release workflows, and full modular mdBook User & Developer documentation published to `https://lewdzone-launcher.helix-origin.club/`.
+
+### Security
+- Multi-layer **AdShield** combining EasyList/EasyPrivacy (`@ghostery/adblocker-electron`), custom LewdZone/file-host blocklists, hard pop-under kill, and navigation domain guards.
+- Full Electron window sandboxing (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`, `webviewTag: false`), global `<webview>` block, session permission & device-permission denials, main-window navigation lock, directory-only `openFolder`, and strict XSS sanitization for scraped `changelogHtml`.
+- Platform compliance across Windows (`asInvoker` least-privilege NSIS + SHA-256 RFC3161 Authenticode signing), macOS (Hardened Runtime + minimal `entitlements.mac.plist` + HTTPS-only ATS), Linux (`0700`/`0600` POSIX vault permissions), and Android 11–16+ (Scoped Storage, `PackageInstaller.Session` with explicit non-exported `ApkInstallReceiver`, HTTPS-only `network_security_config.xml`, cloud/device backup exclusion, Edge-to-Edge hardened WebView, and R8 ProGuard keep rules).
 
 ### Fixed
-- Walkthroughs & Extras now extract and display actual decoded filenames / content labels (e.g. `Camp Buddy guide v2.2.1.pdf`, `Season 1+2 v20I.zip`) with item-first category classification (`Walkthrough`, `Mod`, `Save`, `Extra`) and lowercase host sub-labels instead of raw host names or misclassified parent-heading labels; filtered out non-downloadable `lzmods.com` adblock-whitelist prompts.
-- Strict XSS sanitization for scraped `changelogHtml` (strips `<style>`, `<object>`, `<embed>`, `<form>`, `<input>`, `<meta>`, `<link>`, inline `on*` handlers, `style`/`srcdoc` attributes, and `javascript:`/`vbscript:`/`data:` URLs).
-- Broadened renderer CSP `img-src` to `'self' https: data: blob:` so game artwork hosted on external HTTPS CDNs renders reliably.
-- Propagated optional Credentials Vault session cookies into multi-step FileKnot and Transfaze resolution requests.
-- Cleaned up stale IDs in `downloadManager` `queueOrder` on task removal/clear and restricted priority reordering strictly to active/queued tasks.
-- Unified all UI accent colors across Modular SCSS and TSX components onto live CSS custom properties (`--lz-accent*`) so all 5 theme presets update consistently, and synced `TitleBar`/`FilterBar` search state and `MirrorPickerModal` platform selection with prop updates.
+- Walkthroughs & Extras extract decoded filenames / content labels with item-first category classification (`Walkthrough`, `Guide`, `Mod`, `Save`, `Extra`), lowercase host sub-labels, and filtering of non-downloadable adblock-whitelist prompts.
+- Broadened renderer CSP `img-src` to `'self' https: data: blob:` so external HTTPS CDN cover artwork renders reliably.
+- Propagated optional Credentials Vault cookies across multi-step FileKnot and Transfaze resolution requests.
+- Cleaned stale queue IDs on download removal/clear and unified all UI accent styles onto live `--lz-accent*` CSS custom properties.
+
+[Unreleased]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases/tag/v0.1.0
