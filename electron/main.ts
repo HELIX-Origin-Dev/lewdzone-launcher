@@ -123,12 +123,20 @@ function broadcast(channel: string, payload: unknown): void {
 }
 
 function resolveAppIconPath(): string | undefined {
-  const root = path.join(__dirname, '..', '..');
-  const candidates =
+  const rawRoot = path.join(__dirname, '..', '..');
+  const unpackedRoot = rawRoot.replace('app.asar', 'app.asar.unpacked');
+  const roots = unpackedRoot !== rawRoot ? [unpackedRoot, rawRoot] : [rawRoot];
+  const rels =
     process.platform === 'win32'
-      ? [path.join(root, 'build', 'icons', 'icon.ico'), path.join(root, 'build', 'icons', 'icon.png')]
-      : [path.join(root, 'build', 'icons', 'icon.png'), path.join(root, 'build', 'icons', 'png', '512x512.png')];
-  return candidates.find((p) => fs.existsSync(p));
+      ? [path.join('build', 'icons', 'icon.ico'), path.join('build', 'icons', 'icon.png')]
+      : [path.join('build', 'icons', 'icon.png'), path.join('build', 'icons', 'png', '512x512.png')];
+  for (const r of roots) {
+    for (const rel of rels) {
+      const full = path.join(r, rel);
+      if (fs.existsSync(full)) return full;
+    }
+  }
+  return undefined;
 }
 
 function showMainWindow(): void {

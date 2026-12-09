@@ -189,6 +189,22 @@ samp {
   height: auto;
   margin: 1.25rem auto;
   border-radius: var(--lz-docs-radius);
+  border: 1px solid var(--lz-docs-border);
+}
+
+.content main details {
+  max-width: 100%;
+  margin: 1rem 0 1.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--lz-docs-radius);
+  border: 1px solid var(--lz-docs-border);
+  background: var(--lz-docs-surface);
+}
+
+.content main details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
 }
 
 /* Mermaid diagrams — centered, bounded, scrollable fallback for wide graphs */

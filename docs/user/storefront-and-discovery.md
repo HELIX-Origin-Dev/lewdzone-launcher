@@ -6,6 +6,15 @@ LewdZone Launcher transforms LewdZone's 24,200+ title catalog into a fast, nativ
 
 ## Discover Home
 
+![Discover Storefront with Featured Spotlight and Popular Shelf (SFW Blur On)](../images/preview-discover-sfw.jpg)
+
+<details>
+<summary><strong>Show unblurred Discover preview (NSFW 18+ game covers)</strong></summary>
+
+![Discover Storefront with Full Artwork](../images/preview-discover-full.jpg)
+
+</details>
+
 The **Discover** view surfaces curated shelves updated live from LewdZone:
 
 - **Featured Showcase**: Highlighted games with cover art, version badge, engine tag, and quick open.

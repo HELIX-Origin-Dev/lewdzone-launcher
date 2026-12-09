@@ -6,7 +6,7 @@ init-repo.bat
 # Dependencies
 node_modules/
 
-# Build outputs
+# Build & packaging outputs
 dist/
 dist-electron/
 out/
@@ -14,26 +14,46 @@ release/
 book/
 mermaid.min.js
 mermaid-init.js
+*.tsbuildinfo
+coverage/
 
 # Android Capacitor generated/build outputs
 android/.gradle/
+android/.idea/
+android/*.iml
+android/app/*.iml
 android/build/
 android/app/build/
+android/app/release/
 android/local.properties
 android/app/src/main/assets/public/
 android/capacitor-cordova-android-plugins/
 
-# Logs & OS artifacts
+# Secrets, environment files & signing material (never commit)
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.cer
+*.key
+*.jks
+*.keystore
+*.mobileprovision
+
+# Logs, editor & OS artifacts
 *.log
 npm-debug.log*
 .DS_Store
 Thumbs.db
-
-# Environment & local secrets
-.env
-.env.local
-.env.*.local
+Desktop.ini
+.idea/
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
 
 # Local runtime cache / user data during dev
 .cache/
 userData/
+*.part

@@ -7,6 +7,19 @@
 
 ---
 
+## Interface Preview
+
+![LewdZone Launcher — Discover Storefront (SFW Cover Blur Enabled)](./images/preview-discover-sfw.jpg)
+
+<details>
+<summary><strong>Show unblurred preview (NSFW 18+ game covers)</strong></summary>
+
+![LewdZone Launcher — Discover Storefront (Full Artwork)](./images/preview-discover-full.jpg)
+
+</details>
+
+---
+
 ## High-Level Architecture
 
 ```mermaid

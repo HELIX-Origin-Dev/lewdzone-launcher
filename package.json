@@ -10,7 +10,7 @@
   "bugs": {
     "url": "https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues"
   },
-  "author": "HELIX-Origin-Dev",
+  "author": "HELIX Origin",
   "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "node scripts/dev/start.mjs",
@@ -35,6 +35,7 @@
     "check::live": "node scripts/check/live-smoke.mjs",
     "setup::electron": "node scripts/setup/ensure-electron.mjs",
     "assets::icons": "node scripts/assets/generate-icons.mjs",
+    "assets::installer": "node scripts/assets/generate-installer-art.mjs",
     "clean::dist": "node scripts/clean/dist.mjs",
     "clean::cache": "node scripts/clean/cache.mjs",
     "clean::all": "node scripts/clean/all.mjs"
@@ -67,26 +68,54 @@
   "build": {
     "appId": "com.helixorigin.lewdzone-launcher",
     "productName": "LewdZone Launcher",
+    "copyright": "Copyright © 2026 HELIX Origin",
+    "artifactName": "LewdZone-Launcher-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "release"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "HELIX-Origin-Dev",
+        "repo": "lewdzone-launcher"
+      }
+    ],
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
       "build/icons/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/@capacitor/**/*",
+      "!node_modules/react/**/*",
+      "!node_modules/react-dom/**/*",
+      "!node_modules/lucide-react/**/*"
     ],
     "asarUnpack": [
-      "node_modules/7zip-bin/**/*"
+      "node_modules/7zip-bin/**/*",
+      "build/icons/**/*"
     ],
     "win": {
       "icon": "build/icons/icon.ico",
       "requestedExecutionLevel": "asInvoker",
       "target": [
-        "nsis",
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "signtoolOptions": {
+        "sign": "./scripts/build/win-sign.cjs",
+        "publisherName": [
+          "HELIX Origin Dev"
+        ],
         "signingHashAlgorithms": [
           "sha256"
         ],
@@ -96,7 +125,45 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LewdZone Launcher",
+      "menuCategory": "HELIX Origin",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "installerIcon": "build/icons/icon.ico",
+      "uninstallerIcon": "build/icons/icon.ico",
+      "installerHeaderIcon": "build/icons/icon.ico",
+      "installerSidebar": "build/installer/sidebar.bmp",
+      "uninstallerSidebar": "build/installer/sidebar.bmp",
+      "installerHeader": "build/installer/header.bmp",
+      "license": "LICENSE",
+      "include": "build/installer/installer.nsh",
+      "artifactName": "LewdZone-Launcher-${version}-win-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "LewdZone-Launcher-${version}-win-${arch}-portable.${ext}"
+    },
+    "dmg": {
+      "background": "build/installer/dmg-background.png",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "contents": [
+        {
+          "x": 145,
+          "y": 190
+        },
+        {
+          "x": 395,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "mac": {
       "icon": "build/icons/png/1024x1024.png",
@@ -119,6 +186,9 @@
     "linux": {
       "icon": "build/icons/png",
       "category": "Game",
+      "maintainer": "HELIX Origin <https://github.com/HELIX-Origin-Dev>",
+      "vendor": "HELIX Origin",
+      "synopsis": "Clean desktop storefront, multi-host download manager, and game library launcher for LewdZone",
       "desktop": {
         "entry": {
           "Name": "LewdZone Launcher",

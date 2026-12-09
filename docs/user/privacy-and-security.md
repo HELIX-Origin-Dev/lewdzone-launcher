@@ -20,6 +20,15 @@ Every network session in the desktop app and the Android Safe Download View is p
 ### SFW Cover Blur
 Toggle **Blur On / Off** directly from the top bar (or **Settings → Privacy**) to blur all cover images across Discover, Catalog, Detail, and Library—ideal for shared spaces or screen sharing.
 
+![SFW Cover Blur Enabled on Discover Storefront](../images/preview-discover-sfw.jpg)
+
+<details>
+<summary><strong>Compare with Blur Off (NSFW 18+ game covers)</strong></summary>
+
+![SFW Cover Blur Disabled — Full Artwork](../images/preview-discover-full.jpg)
+
+</details>
+
 ### Launch Privacy PIN Lock
 1. Open **Settings → Privacy & Security → Launch Privacy PIN**.
 2. Enter a 4–16 character PIN. It is stored locally as a **salted SHA-256 hash** (never in plaintext).

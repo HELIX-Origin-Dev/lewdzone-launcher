@@ -2,6 +2,17 @@
 
 A clean, modern desktop game storefront, multi-host download manager, and game library launcher powered by [LewdZone.com](https://lewdzone.com/) — with zero accounts required, automated transfer link handling, built-in AdShield protection, automatic archive extraction, and engine-aware launching.
 
+## Preview
+
+![LewdZone Launcher — Discover Storefront (SFW Cover Blur Enabled)](./docs/images/preview-discover-sfw.jpg)
+
+<details>
+<summary><strong>Show unblurred preview (NSFW 18+ game covers)</strong></summary>
+
+![LewdZone Launcher — Discover Storefront (Full Artwork)](./docs/images/preview-discover-full.jpg)
+
+</details>
+
 ## Features
 
 - **Clean Desktop Storefront**: Browse LewdZone's 24,000+ game catalog with a polished dark storefront UI, Discover spotlights (Popular, Recently Updated, New Releases), full-res screenshot lightbox galleries, ratings, changelogs, and 1-click SFW cover blur.

@@ -1,7 +1,7 @@
 [book]
 title = "LewdZone Launcher Documentation"
 description = "Comprehensive user and developer documentation for LewdZone Launcher — cross-platform desktop storefront, multi-host download manager, game library, and Android companion."
-authors = ["HELIX-Origin-Dev"]
+authors = ["HELIX Origin"]
 language = "en"
 src = "docs"
 
