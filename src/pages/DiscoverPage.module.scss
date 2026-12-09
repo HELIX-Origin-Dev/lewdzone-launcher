@@ -1,0 +1,151 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.hero {
+  position: relative;
+  min-height: 310px;
+  border-radius: $radius-xl;
+  overflow: hidden;
+  border: 1px solid $border-default;
+  background: $bg-card;
+  display: flex;
+  align-items: flex-end;
+  box-shadow: $shadow-lg;
+}
+
+.heroBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.55);
+  transition: filter 260ms ease;
+}
+
+.heroBgBlurred {
+  filter: blur(22px) brightness(0.45);
+}
+
+.heroGradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(9, 9, 14, 0.96) 0%,
+    rgba(9, 9, 14, 0.72) 52%,
+    rgba(9, 9, 14, 0.25) 100%
+  );
+}
+
+.heroContent {
+  position: relative;
+  z-index: 2;
+  padding: 28px 32px;
+  max-width: 660px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.heroTitle {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.heroExcerpt {
+  margin: 0;
+  color: $text-secondary;
+  font-size: 13.5px;
+  @include line-clamp(3);
+}
+
+.heroActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.heroDots {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: $radius-pill;
+  border: none;
+  background: rgba(255, 255, 255, 0.28);
+  padding: 0;
+  transition: all $transition-fast;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.6);
+  }
+}
+
+.dotActive {
+  width: 24px;
+  background: $accent;
+}
+
+.sectionHeader {
+  @include flex-between;
+  margin-bottom: 14px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 16px;
+}
+
+.skeletonHero {
+  height: 310px;
+  border-radius: $radius-xl;
+  background: linear-gradient(90deg, $bg-card 25%, $bg-elevated 50%, $bg-card 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+.skeletonCard {
+  height: 245px;
+  border-radius: $radius-md;
+  background: linear-gradient(90deg, $bg-card 25%, $bg-elevated 50%, $bg-card 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

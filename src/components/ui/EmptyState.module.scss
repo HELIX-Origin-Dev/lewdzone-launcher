@@ -1,0 +1,40 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.empty {
+  @include flex-center;
+  flex-direction: column;
+  text-align: center;
+  padding: 56px 24px;
+  gap: 10px;
+  border-radius: $radius-lg;
+  border: 1px dashed $border-default;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.icon {
+  width: 48px;
+  height: 48px;
+  border-radius: $radius-md;
+  background: $bg-elevated;
+  color: $text-secondary;
+  @include flex-center;
+  margin-bottom: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.description {
+  margin: 0;
+  max-width: 420px;
+  color: $text-secondary;
+  font-size: 13px;
+}
+
+.action {
+  margin-top: 8px;
+}

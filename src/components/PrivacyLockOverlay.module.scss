@@ -1,0 +1,79 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.overlay {
+  position: fixed;
+  inset: $titlebar-height 0 0 0;
+  z-index: 400;
+  background: rgba(7, 8, 13, 0.94);
+  backdrop-filter: blur(26px);
+  @include flex-center;
+  padding: 24px;
+}
+
+.card {
+  width: 100%;
+  max-width: 380px;
+  padding: 28px 26px;
+  border-radius: $radius-xl;
+  background: $bg-surface;
+  border: 1px solid $border-default;
+  box-shadow: $shadow-lg;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+
+  h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 800;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    color: $text-secondary;
+  }
+}
+
+.iconBox {
+  width: 52px;
+  height: 52px;
+  border-radius: $radius-md;
+  background: $accent-muted;
+  color: $accent;
+  @include flex-center;
+}
+
+.form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+
+  input {
+    height: 42px;
+    text-align: center;
+    letter-spacing: 0.25em;
+    font-size: 18px;
+    font-family: $font-mono;
+    border-radius: $radius-md;
+    border: 1px solid $border-default;
+    background: $bg-input;
+    color: $text-primary;
+
+    &:focus {
+      outline: none;
+      border-color: $accent;
+    }
+  }
+}
+
+.error {
+  font-size: 12px;
+  color: #fca5a5;
+  font-weight: 600;
+}

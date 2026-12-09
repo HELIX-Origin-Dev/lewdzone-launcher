@@ -1,0 +1,464 @@
+import React, { useEffect, useState } from 'react';
+import {
+  BookOpen,
+  Download,
+  ExternalLink,
+  Flag,
+  FolderOpen,
+  Globe,
+  Heart,
+  Play,
+  RefreshCw,
+  Server,
+  Square,
+  Star,
+} from 'lucide-react';
+import type { GameDetail, MirrorPlatform } from '@shared/types';
+import { getGameStateTone, getPlatformLabel } from '@shared/format';
+import { useLauncher } from '@/context/LauncherContext';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { GameCard } from '@/components/GameCard';
+import { MirrorPickerModal } from '@/components/MirrorPickerModal';
+import styles from './GameDetailPage.module.scss';
+
+export interface GameDetailPageProps {
+  slug: string;
+}
+
+export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
+  const {
+    libraryBySlug,
+    runningSlugs,
+    downloads,
+    settings,
+    preferredMirrorPlatform,
+    navigate,
+    catalogQuery,
+    smartInstall,
+    installMirror,
+    installSplitGroup,
+    launchGame,
+    stopGame,
+    toggleFavorite,
+    notify,
+  } = useLauncher();
+
+  const [game, setGame] = useState<GameDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [mirrorOpen, setMirrorOpen] = useState(false);
+  const [lightboxImg, setLightboxImg] = useState<string | null>(null);
+  const [targetPlatform, setTargetPlatform] = useState<MirrorPlatform>(preferredMirrorPlatform);
+  const [installingExtraUrl, setInstallingExtraUrl] = useState<string | null>(null);
+
+  const load = async (force = false) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const detail = await window.lz.store.getGameDetail(slug, force);
+      setGame(detail);
+      const plats = [...new Set(detail.mirrors.filter((m) => m.tier !== 'dead').map((m) => m.platform))];
+      if (plats.length > 0) {
+        setTargetPlatform(plats.includes(preferredMirrorPlatform) ? preferredMirrorPlatform : plats[0]);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Failed to load game details.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load(false);
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <EmptyState
+        icon={<RefreshCw size={20} />}
+        title="Loading game page..."
+        description="Fetching metadata, gallery screenshots, and mirror index from LewdZone."
+      />
+    );
+  }
+
+  if (error || !game) {
+    return (
+      <EmptyState
+        icon={<RefreshCw size={20} />}
+        title="Unable to load game"
+        description={error || 'The game page could not be parsed.'}
+        action={
+          <Button variant="primary" onClick={() => load(true)}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+
+  const installed = libraryBySlug.get(game.slug);
+  const isRunning = runningSlugs.has(game.slug);
+  const activeDownload = downloads.find(
+    (d) =>
+      d.gameSlug === game.slug &&
+      d.stage !== 'completed' &&
+      d.stage !== 'failed' &&
+      d.stage !== 'cancelled'
+  );
+  const blur = Boolean(settings?.sfwBlurCovers);
+  const availablePlatforms = [
+    ...new Set(game.mirrors.filter((m) => m.tier !== 'dead').map((m) => m.platform)),
+  ];
+  const hasDownloadMirrors = availablePlatforms.length > 0;
+
+  return (
+    <div className={styles.page}>
+      <section className={styles.banner}>
+        {game.coverUrl && (
+          <img
+            src={game.coverUrl}
+            alt={game.title}
+            className={`${styles.bannerImg} ${blur ? styles.blurred : ''}`}
+          />
+        )}
+        <div className={styles.bannerOverlay} />
+
+        <div className={styles.bannerInner}>
+          <div className={styles.titleBlock}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {game.engine && <Badge tone="neutral">{game.engine}</Badge>}
+              {game.state && <Badge tone={getGameStateTone(game.state)}>{game.state}</Badge>}
+              {game.version && <Badge tone="accent">v{game.version}</Badge>}
+              {game.rating.votes > 0 && (
+                <Badge tone="warning">
+                  <Star size={11} /> {game.rating.average.toFixed(2)} ({game.rating.votes})
+                </Badge>
+              )}
+              {installed?.hasUpdate && <Badge tone="info">Update Available</Badge>}
+            </div>
+
+            <h1>{game.title}</h1>
+
+            <div className={styles.devRow}>
+              <span>by {game.developer}</span>
+              {game.developerUrl && (
+                <button
+                  className={styles.devLink}
+                  style={{ background: 'none', border: 'none', padding: 0 }}
+                  onClick={() => window.lz.window.openExternal(game.developerUrl!)}
+                >
+                  Support Developer <ExternalLink size={12} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className={styles.ctaGroup}>
+            {installed ? (
+              <>
+                {isRunning ? (
+                  <Button variant="danger" size="lg" onClick={() => stopGame(game.slug)}>
+                    <Square size={15} /> Stop Game
+                  </Button>
+                ) : (
+                  <Button variant="success" size="lg" onClick={() => launchGame(game.slug)}>
+                    <Play size={15} /> Play Now
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => window.lz.window.openFolder(installed.installDir)}
+                >
+                  <FolderOpen size={15} /> Folder
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => toggleFavorite(game.slug)}
+                  title="Toggle Favorite"
+                >
+                  <Heart
+                    size={15}
+                    fill={installed.favorite ? 'var(--lz-accent)' : 'none'}
+                    color={installed.favorite ? 'var(--lz-accent)' : 'currentColor'}
+                  />
+                </Button>
+              </>
+            ) : null}
+
+            {activeDownload ? (
+              <Button variant="primary" size="lg" onClick={() => navigate('downloads')}>
+                <Download size={15} />
+                {activeDownload.stage === 'extracting'
+                  ? `Extracting ${activeDownload.progress}%`
+                  : `Downloading ${activeDownload.progress}%`}
+              </Button>
+            ) : hasDownloadMirrors ? (
+              <>
+                {availablePlatforms.length > 1 && (
+                  <select
+                    className={styles.platformSelect}
+                    value={targetPlatform}
+                    onChange={(e) => setTargetPlatform(e.target.value as MirrorPlatform)}
+                    aria-label="Target platform"
+                  >
+                    {availablePlatforms.map((p) => (
+                      <option key={p} value={p}>
+                        {getPlatformLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => smartInstall(game, targetPlatform)}
+                >
+                  <Download size={15} />{' '}
+                  {installed
+                    ? 'Reinstall / Update'
+                    : `Install (${getPlatformLabel(targetPlatform)})`}
+                </Button>
+                <Button variant="secondary" size="lg" onClick={() => setMirrorOpen(true)}>
+                  <Server size={15} /> Mirrors ({game.mirrors.length})
+                </Button>
+              </>
+            ) : null}
+
+            {game.webPlayUrls.length > 0 && (
+              <Button
+                variant={hasDownloadMirrors ? 'secondary' : 'primary'}
+                size="lg"
+                onClick={() =>
+                  window.lz.window.openWebGame(game.title, game.webPlayUrls[0].url)
+                }
+              >
+                <Globe size={15} /> Play Online (Ad-Blocked)
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className={styles.layout}>
+        <div className={styles.mainCol}>
+          {game.screenshots.length > 0 && (
+            <section className={styles.panel}>
+              <h2>Screenshots ({game.screenshots.length})</h2>
+              <div className={styles.gallery}>
+                {game.screenshots.map((src) => (
+                  <button
+                    key={src}
+                    className={styles.shotBtn}
+                    onClick={() => setLightboxImg(src)}
+                  >
+                    <img
+                      src={src}
+                      alt={`${game.title} screenshot`}
+                      loading="lazy"
+                      className={blur ? styles.blurred : ''}
+                    />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className={styles.panel}>
+            <h2>Overview</h2>
+            <p className={styles.synopsis}>{game.synopsis}</p>
+          </section>
+
+          {game.changelogHtml && (
+            <section className={styles.panel}>
+              <h2>What&apos;s New in v{game.version}</h2>
+              <div
+                className={styles.changelog}
+                dangerouslySetInnerHTML={{ __html: game.changelogHtml }}
+              />
+            </section>
+          )}
+
+          {(game.installNotes || game.systemRequirements) && (
+            <section className={styles.panel}>
+              <h2>Install &amp; System Notes</h2>
+              {game.installNotes && <p className={styles.synopsis}>{game.installNotes}</p>}
+              {game.systemRequirements && (
+                <p className={styles.synopsis} style={{ marginTop: 10 }}>
+                  {game.systemRequirements}
+                </p>
+              )}
+            </section>
+          )}
+        </div>
+
+        <aside className={styles.sideCol}>
+          <section className={styles.panel}>
+            <h2>Game Info</h2>
+            <div className={styles.metaList}>
+              <div className={styles.metaRow}>
+                <span>Version</span>
+                <span>{game.version || '—'}</span>
+              </div>
+              <div className={styles.metaRow}>
+                <span>Status</span>
+                <span>{game.state || '—'}</span>
+              </div>
+              <div className={styles.metaRow}>
+                <span>Engine</span>
+                <span>{game.engine || '—'}</span>
+              </div>
+              <div className={styles.metaRow}>
+                <span>File Size</span>
+                <span>{game.gameSize || '—'}</span>
+              </div>
+              <div className={styles.metaRow}>
+                <span>Release Date</span>
+                <span>{game.releaseDate || '—'}</span>
+              </div>
+              <div className={styles.metaRow}>
+                <span>Censorship</span>
+                <span>{game.censorship || '—'}</span>
+              </div>
+              <div className={styles.metaRow}>
+                <span>Views</span>
+                <span>{game.views || '—'}</span>
+              </div>
+              <div className={styles.metaRow}>
+                <span>Mirrors</span>
+                <span>{game.mirrors.length} available</span>
+              </div>
+            </div>
+          </section>
+
+          {game.tags.length > 0 && (
+            <section className={styles.panel}>
+              <h2>Genres &amp; Tags</h2>
+              <div className={styles.tagsWrap}>
+                {game.tags.map((t) => (
+                  <button
+                    key={t.slug}
+                    className={styles.tagChip}
+                    onClick={() =>
+                      navigate('catalog', {
+                        catalogQuery: { ...catalogQuery, tags: [t.slug], page: 1 },
+                      })
+                    }
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {game.extras.length > 0 && (
+            <section className={styles.panel}>
+              <h2>
+                <BookOpen size={15} /> Walkthroughs &amp; Extras
+              </h2>
+              <div className={styles.extraList}>
+                {game.extras.slice(0, 8).map((ex) => {
+                  const isArticle = ex.category === 'guide';
+                  return (
+                    <div key={ex.url} className={styles.extraRow}>
+                      <div className={styles.extraInfo}>
+                        <span className={styles.extraTitle} title={ex.label}>
+                          {ex.label}
+                        </span>
+                        <span className={styles.extraSub}>
+                          <span className={styles.extraCat}>{ex.category}</span> · {ex.host}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                        {installed && !isArticle && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={installingExtraUrl === ex.url}
+                            title="Auto-download & place into game folder"
+                            onClick={async () => {
+                              setInstallingExtraUrl(ex.url);
+                              try {
+                                const res = await window.lz.downloads.installExtra(game.slug, ex);
+                                notify(res.message, res.ok ? 'success' : 'warning');
+                              } finally {
+                                setInstallingExtraUrl(null);
+                              }
+                            }}
+                          >
+                            <Download size={12} />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title={isArticle ? 'Open guide in browser' : 'Open external link'}
+                          onClick={() => window.lz.window.openExternal(ex.url)}
+                        >
+                          <ExternalLink size={12} />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section className={styles.panel}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                onClick={() => window.lz.window.openExternal(game.url)}
+              >
+                <ExternalLink size={13} /> Open on LewdZone
+              </Button>
+              {game.reportBrokenUrl && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
+                  onClick={() => window.lz.window.openExternal(game.reportBrokenUrl!)}
+                >
+                  <Flag size={13} /> Report Broken Link
+                </Button>
+              )}
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      {game.relatedGames.length > 0 && (
+        <section>
+          <h2 style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 800 }}>Related Games</h2>
+          <div className={styles.relatedGrid}>
+            {game.relatedGames.map((g) => (
+              <GameCard key={g.slug} game={g} compact />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <MirrorPickerModal
+        open={mirrorOpen}
+        game={game}
+        onClose={() => setMirrorOpen(false)}
+        onSelectMirror={(m) => installMirror(game, m)}
+        onSelectSplitGroup={(ms) => installSplitGroup(game, ms)}
+      />
+
+      {lightboxImg && (
+        <div className={styles.lightbox} onClick={() => setLightboxImg(null)}>
+          <img src={lightboxImg} alt="Full resolution preview" />
+        </div>
+      )}
+    </div>
+  );
+};

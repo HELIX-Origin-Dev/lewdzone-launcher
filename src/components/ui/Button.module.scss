@@ -1,0 +1,100 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: $radius-sm;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: background $transition-fast, border-color $transition-fast, transform $transition-fast, opacity $transition-fast;
+  white-space: nowrap;
+  user-select: none;
+  @include focus-ring;
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.sm {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.md {
+  height: 36px;
+  padding: 0 15px;
+  font-size: 13px;
+}
+
+.lg {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+  border-radius: $radius-md;
+}
+
+.primary {
+  background: linear-gradient(135deg, $accent 0%, $accent-deep 100%);
+  color: #fff;
+  box-shadow: 0 6px 20px -6px $accent-glow;
+
+  &:hover:not(:disabled) {
+    background: linear-gradient(135deg, $accent-hover 0%, $accent 100%);
+  }
+}
+
+.secondary {
+  background: $bg-elevated;
+  border-color: $border-default;
+  color: $text-primary;
+
+  &:hover:not(:disabled) {
+    background: $bg-card-hover;
+    border-color: $border-strong;
+  }
+}
+
+.ghost {
+  background: transparent;
+  color: $text-secondary;
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+    color: $text-primary;
+  }
+}
+
+.success {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  color: #052e16;
+  font-weight: 700;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+
+.danger {
+  background: $danger-muted;
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+
+  &:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.25);
+    color: #fff;
+  }
+}
+
+.fullWidth {
+  width: 100%;
+}

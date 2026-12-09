@@ -1,0 +1,39 @@
+# Local untracked site research, reference datasets, handoff & one-time init helper
+research/
+HANDOFF.md
+init-repo.bat
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-electron/
+out/
+release/
+book/
+mermaid.min.js
+mermaid-init.js
+
+# Android Capacitor generated/build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/
+
+# Logs & OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Local runtime cache / user data during dev
+.cache/
+userData/

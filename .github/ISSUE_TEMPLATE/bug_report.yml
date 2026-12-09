@@ -1,0 +1,34 @@
+name: Bug Report
+description: Report a crash, UI glitch, parsing error, or broken behavior
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Clearly describe the issue and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Navigate to...
+        2. Click on...
+        3. Observe error...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Build / Commit & OS
+      placeholder: "e.g. main branch (or release tag) on Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Download Attempt Log / Console Output
+      render: shell

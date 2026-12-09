@@ -1,0 +1,196 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.sidebar {
+  width: $sidebar-width;
+  background: $bg-surface;
+  border-right: 1px solid $border-subtle;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 10px;
+  gap: 18px;
+  flex-shrink: 0;
+  user-select: none;
+
+  @media (max-width: 960px) {
+    width: 196px;
+  }
+
+  @media (max-width: 768px) {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    border-right: none;
+    border-top: 1px solid $border-subtle;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+    z-index: 60;
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  @media (max-width: 768px) {
+    flex-direction: row;
+    flex: 1;
+    justify-content: space-around;
+    gap: 2px;
+  }
+}
+
+.sectionLabel {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $text-muted;
+  padding: 0 10px 6px;
+
+  @media (max-width: 768px) {
+    display: none;
+  }
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: $radius-sm;
+  border: 1px solid transparent;
+  background: transparent;
+  color: $text-secondary;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all $transition-fast;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.045);
+    color: $text-primary;
+  }
+
+  @media (max-width: 768px) {
+    position: relative;
+    width: auto;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    padding: 6px 4px;
+    gap: 2px;
+    font-size: 10.5px;
+  }
+}
+
+.navItemLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    gap: 3px;
+  }
+}
+
+.active {
+  background: $accent-muted;
+  border-color: $accent-border;
+  color: #fff;
+
+  svg {
+    color: $accent;
+  }
+
+  &:hover {
+    background: $accent-muted;
+  }
+}
+
+.counter {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: $radius-pill;
+  background: rgba(255, 255, 255, 0.08);
+  color: $text-secondary;
+
+  @media (max-width: 768px) {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    font-size: 9.5px;
+    padding: 0 5px;
+  }
+}
+
+.counterActive {
+  background: $accent;
+  color: #fff;
+}
+
+.spacer {
+  flex: 1;
+
+  @media (max-width: 768px) {
+    display: none;
+  }
+}
+
+.miniDownload {
+  border-radius: $radius-md;
+  border: 1px solid $border-default;
+  background: $bg-elevated;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  transition: border-color $transition-fast;
+
+  &:hover {
+    border-color: $accent-border;
+  }
+
+  @media (max-width: 768px) {
+    display: none;
+  }
+}
+
+.miniHead {
+  @include flex-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: $accent;
+}
+
+.miniTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: $text-primary;
+  @include truncate;
+}
+
+.miniMeta {
+  font-size: 11px;
+  color: $text-secondary;
+  @include truncate;
+}
+
+.miniBar {
+  height: 4px;
+  border-radius: $radius-pill;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.miniFill {
+  height: 100%;
+  background: linear-gradient(90deg, $accent 0%, $accent-soft 100%);
+  transition: width 240ms ease;
+}

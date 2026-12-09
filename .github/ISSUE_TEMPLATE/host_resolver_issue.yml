@@ -1,0 +1,27 @@
+name: Cloud Host / Transfer Resolver Issue
+description: Report a broken file host resolver, domain change, or transfer link error
+title: "[Host]: "
+labels: ["host-resolver"]
+body:
+  - type: input
+    id: host
+    attributes:
+      label: Cloud Host Name
+      placeholder: "e.g. Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip, Buzzheavier"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Sample Game Slug
+      placeholder: "e.g. carnal-outbreak"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Download Log Output
+      description: Expand the "Log" drawer on the Downloads page and paste the entries here.
+      render: shell
+    validations:
+      required: true

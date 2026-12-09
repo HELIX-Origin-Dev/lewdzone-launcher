@@ -1,0 +1,50 @@
+# Roadmap
+
+This document tracks the planned milestones and feature evolution for **LewdZone Launcher**. Semantic version tags are assigned strictly at release time rather than pre-allocated here.
+
+---
+
+## Milestone 1 — Core Storefront, Multi-Host Downloader & Library *(Current)*
+
+- [x] Deep site research & host census (`lewdzone.com` catalog, `/go/api.php`, 21 external cloud hosts)
+- [x] Modular Electron + React + TypeScript + Vite + Modular SCSS architecture
+- [x] Storefront views: **Discover** (Featured, Popular, Recently Updated, New Releases), **Browse Catalog** (24,200+ games, full GET filters & include/exclude tags), **Game Detail** (screenshots lightbox, ratings, changelogs, related games, walkthroughs/extras)
+- [x] Automated `/go/#t=v1...` token decoding & `/go/api.php` transfer link resolution with URL sanitization (`\r` & MEGA `/aff/` fix)
+- [x] Two-Tier Download Engine:
+  - Tier 1 Native Resolvers: Pixeldrain (SHA-256), Gofile (MD5), MEGA (`megajs`), Anonzip (SHA-256), Catbox, FileKnot, Transfaze
+  - Tier 2 Ad-Blocked Safe Download View for Turnstile/human-verified hosts (Buzzheavier, MediaFire, Vikingfile, AkiraBox, DataNodes, Workupload, UploadHaven, UploadNow, Mixdrop)
+- [x] Smart Install automatic mirror ranking & failover + Multi-Part Split Archive group installs
+- [x] Built-in **AdShield** (`@ghostery/adblocker-electron` EasyList/EasyPrivacy + custom LewdZone/file-host rules + pop-under kill + navigation domain guard)
+- [x] Bundled `7za` extraction (`.zip`, `.7z`, `.rar`, split archives) with anti Zip-Slip validation
+- [x] Cross-platform support across all LewdZone platforms: **Windows** (`.exe`), **macOS** (`.app`/`.dmg`/`hiddenInset` chrome), **Linux** (`.AppImage`/`.sh`/ELF + `chmod +x`), **Android** (`.apk` preservation + 1-click ADB sideloading), **CG Packs**, and **Web/HTML** games
+- [x] Cross-platform packaging targets (`build::package::win`, `build::package::mac`, `build::package::linux`, `build::package::all`) and modular `scripts/` (`.mjs` + `_common.mjs`)
+
+---
+
+## Milestone 2 — Library Power Features & Save Management *(Completed)*
+
+- [x] **Custom Collections & Shelves**: User-defined library folders/tags (starter *Playing*, *Backlog*, *Completed* + create/delete custom shelves & filter pills)
+- [x] **Automated Save-Game Backup & Restore**: Engine-aware save directory detection (Ren'Py `options.rpy` / AppData / local `game/saves`, RPG Maker `www/save`, Unity `LocalLow`, Wolf RPG, or custom folder) with versioned snapshots & 1-click restore
+- [x] **In-Place Game Updates**: Automatically snapshots saves and stashes/restores local in-folder save directories when installing a newer build over an existing library title
+- [x] **Download Pause & Resume**: HTTP `Range` & MEGA byte-offset pause/resume with `.part` preservation and persistent resumable queue across restarts
+- [x] **Dynamic Full Tag Sync**: Auto-syncs all 118+ live catalog tags from `/games/` into local cache with 24-hour TTL and manual resync button
+
+---
+
+## Milestone 3 — Download Engine & Host Ecosystem *(Completed)*
+
+- [x] **Concurrent Download Queue Scheduler**: Enforces `maxConcurrentDownloads` (1–4) with queue priority reordering (Up/Down controls in Downloads UI) and automatic slot dispatch
+- [x] **Bandwidth Speed Limiter**: Dynamic token-bucket `BandwidthThrottleStream` (KB/s & MB/s presets in Settings) applying live to HTTP and MEGA streams
+- [x] **Walkthrough & Mod Auto-Installer**: 1-click download & smart placement for Ren'Py `.rpa`/`.rpy` mods (`game/`), walkthrough docs (`Walkthroughs/`), and archive extras, plus RPG Maker `Game.ini` RTP detection in Game Properties
+- [x] **Live Mirror Health Indicators**: Session-scoped health tracker (`ok`, `quota`, `dead`, `failed`) accelerating Smart Install failover and rendering live health badges in the Mirror Picker
+- [x] **Optional Local Host Credentials Vault**: OS-encrypted (`safeStorage` DPAPI / Keychain) local-only vault for user-supplied Pixeldrain API keys, Gofile tokens, and FileKnot/Transfaze session cookies
+
+---
+
+## Milestone 4 — Polish, Cross-Platform & Distribution *(Completed)*
+
+- [x] **Automated Release CI**: GitHub Actions workflows (`.github/workflows/ci.yml` + `release.yml`) for multi-OS TypeScript/Vite verification, Windows Authenticode-signed NSIS/Portable, macOS DMG/ZIP, Linux AppImage/DEB, and Android APK draft releases
+- [x] **System Tray & Background Downloads**: Tray icon with live menu, minimize-to-tray while downloads run, and native desktop notifications on install completion
+- [x] **Theme Accent Presets & Compact/List View Modes**: 5 live CSS-variable accent presets (`Crimson`, `LZ Cyan`, `Violet`, `Emerald`, `Amber`) plus Grid & Compact List toggle in Catalog and Library
+- [x] **Launch Privacy Lock & Boss Key**: Salted SHA-256 PIN lock screen on launch / on demand + global `Ctrl+Shift+B` Boss Key (instant cover blur & hide)
+- [x] **Native Android Companion App**: Capacitor Android wrapper (`android/`, `capacitor.config.ts`, `src/platform/`) reusing `src/` React + Modular SCSS UI and shared `shared/lewdzoneParser.ts` / `shared/transfer.ts`, with native `LewdZoneNativePlugin` streaming downloader, `FileProvider` APK install intent, installed package launcher, and ad-blocked `SafeDownloadActivity` WebView

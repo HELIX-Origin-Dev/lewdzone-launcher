@@ -1,0 +1,217 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 920px;
+}
+
+.header {
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: $text-secondary;
+  }
+}
+
+.card {
+  border-radius: $radius-lg;
+  background: $bg-surface;
+  border: 1px solid $border-subtle;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  h2 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.row {
+  @include flex-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid $border-subtle;
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+
+.rowInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 13.5px;
+  }
+
+  span {
+    font-size: 12px;
+    color: $text-secondary;
+  }
+}
+
+.pathBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  code {
+    font-family: $font-mono;
+    font-size: 11.5px;
+    padding: 6px 10px;
+    border-radius: $radius-xs;
+    background: $bg-input;
+    border: 1px solid $border-subtle;
+    color: $text-secondary;
+    max-width: 340px;
+    @include truncate;
+  }
+}
+
+.select {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: $radius-sm;
+  border: 1px solid $border-default;
+  background: $bg-input;
+  color: $text-primary;
+}
+
+.vaultInputRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    width: 220px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: $radius-sm;
+    border: 1px solid $border-default;
+    background: $bg-input;
+    color: $text-primary;
+    font-size: 12px;
+    font-family: $font-mono;
+  }
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: $radius-pill;
+  border: 1px solid $border-default;
+  background: $bg-elevated;
+  color: $text-secondary;
+  font-size: 12px;
+  font-weight: 600;
+  transition: all $transition-fast;
+
+  &:hover {
+    color: $text-primary;
+    border-color: $border-strong;
+  }
+}
+
+.swatchActive {
+  border-color: $accent;
+  color: #fff;
+  background: $accent-muted;
+}
+
+.swatchDot {
+  width: 10px;
+  height: 10px;
+  border-radius: $radius-pill;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.statBox {
+  padding: 12px 14px;
+  border-radius: $radius-md;
+  background: $bg-elevated;
+  border: 1px solid $border-subtle;
+
+  strong {
+    display: block;
+    font-size: 20px;
+    font-weight: 800;
+    color: #86efac;
+  }
+
+  span {
+    font-size: 11.5px;
+    color: $text-secondary;
+  }
+}
+
+.priorityList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.priorityRow {
+  @include flex-between;
+  padding: 8px 12px;
+  border-radius: $radius-sm;
+  background: $bg-elevated;
+  border: 1px solid $border-subtle;
+  font-size: 13px;
+}
+
+.tagGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.tagBtn {
+  padding: 4px 10px;
+  border-radius: $radius-pill;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid $border-subtle;
+  background: rgba(255, 255, 255, 0.03);
+  color: $text-secondary;
+}
+
+.tagExcluded {
+  background: $danger-muted;
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  text-decoration: line-through;
+}

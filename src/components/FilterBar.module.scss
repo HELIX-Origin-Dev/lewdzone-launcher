@@ -1,0 +1,132 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: $radius-md;
+  background: $bg-surface;
+  border: 1px solid $border-subtle;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.searchWrap {
+  position: relative;
+  flex: 1 1 240px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: $text-muted;
+  pointer-events: none;
+}
+
+.input,
+.select {
+  height: 36px;
+  border-radius: $radius-sm;
+  border: 1px solid $border-default;
+  background: $bg-input;
+  color: $text-primary;
+  font-size: 13px;
+  padding: 0 12px;
+  transition: border-color $transition-fast;
+
+  &:focus {
+    outline: none;
+    border-color: $accent-border;
+  }
+}
+
+.input {
+  width: 100%;
+  padding-left: 34px;
+}
+
+.select {
+  cursor: pointer;
+  min-width: 130px;
+}
+
+.tagsDrawer {
+  border-top: 1px solid $border-subtle;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tagsHeader {
+  @include flex-between;
+  gap: 10px;
+  font-size: 12px;
+  color: $text-secondary;
+}
+
+.tagGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tagBtn {
+  padding: 4px 10px;
+  border-radius: $radius-pill;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid $border-subtle;
+  background: rgba(255, 255, 255, 0.03);
+  color: $text-secondary;
+  transition: all $transition-fast;
+
+  &:hover {
+    border-color: $border-strong;
+    color: $text-primary;
+  }
+}
+
+.tagIncluded {
+  background: $success-muted;
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+
+.tagExcluded {
+  background: $danger-muted;
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  text-decoration: line-through;
+}
+
+.activeChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: $radius-pill;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: transparent;
+}

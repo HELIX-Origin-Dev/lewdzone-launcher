@@ -1,0 +1,271 @@
+import React, { useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Gauge,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { DownloadStage } from '@shared/types';
+import { BadgeTone, formatBytes, formatEta, formatSpeed } from '@shared/format';
+import { useLauncher } from '@/context/LauncherContext';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { EmptyState } from '@/components/ui/EmptyState';
+import styles from './DownloadsPage.module.scss';
+
+function stageBadge(stage: DownloadStage): { label: string; tone: BadgeTone } {
+  switch (stage) {
+    case 'queued':
+      return { label: 'Queued', tone: 'neutral' };
+    case 'resolving_transfer':
+    case 'waiting_transfer':
+      return { label: 'Transfer API', tone: 'info' };
+    case 'resolving_host':
+      return { label: 'Resolving Host', tone: 'info' };
+    case 'awaiting_user_verification':
+      return { label: 'Safe View Action', tone: 'warning' };
+    case 'downloading':
+      return { label: 'Downloading', tone: 'accent' };
+    case 'paused':
+      return { label: 'Paused', tone: 'warning' };
+    case 'verifying':
+      return { label: 'Verifying Hash', tone: 'info' };
+    case 'extracting':
+      return { label: 'Extracting', tone: 'warning' };
+    case 'completed':
+      return { label: 'Installed', tone: 'success' };
+    case 'failed':
+      return { label: 'Failed', tone: 'danger' };
+    case 'cancelled':
+      return { label: 'Cancelled', tone: 'neutral' };
+  }
+}
+
+export const DownloadsPage: React.FC = () => {
+  const { downloads, settings, openGame, launchGame, navigate } = useLauncher();
+  const [openLogs, setOpenLogs] = useState<Record<string, boolean>>({});
+
+  const finishedCount = downloads.filter(
+    (d) => d.stage === 'completed' || d.stage === 'failed' || d.stage === 'cancelled'
+  ).length;
+
+  const limitKBps = settings?.speedLimitKBps || 0;
+  const maxConc = settings?.maxConcurrentDownloads || 2;
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <div>
+          <h1>Downloads &amp; Installs</h1>
+          <p>
+            Max {maxConc} concurrent ·{' '}
+            {limitKBps > 0 ? (
+              <span style={{ color: '#fcd34d' }}>
+                <Gauge size={12} style={{ verticalAlign: -2 }} /> Speed limit:{' '}
+                {limitKBps >= 1024 ? `${(limitKBps / 1024).toFixed(1)} MB/s` : `${limitKBps} KB/s`}
+              </span>
+            ) : (
+              'Uncapped speed'
+            )}{' '}
+            · Auto-failover &amp; SHA-256/MD5 verification.
+          </p>
+        </div>
+        {finishedCount > 0 && (
+          <Button variant="secondary" size="sm" onClick={() => window.lz.downloads.clearCompleted()}>
+            <Trash2 size={13} /> Clear Finished ({finishedCount})
+          </Button>
+        )}
+      </div>
+
+      {downloads.length === 0 ? (
+        <EmptyState
+          icon={<Download size={24} />}
+          title="No active or recent downloads"
+          description="Pick any game in the storefront and click Smart Install or choose a specific mirror."
+          action={
+            <Button variant="primary" onClick={() => navigate('catalog')}>
+              Browse Catalog
+            </Button>
+          }
+        />
+      ) : (
+        <div className={styles.list}>
+          {downloads.map((task) => {
+            const badge = stageBadge(task.stage);
+            const isActive =
+              task.stage !== 'completed' &&
+              task.stage !== 'failed' &&
+              task.stage !== 'cancelled' &&
+              task.stage !== 'paused';
+            const canPause =
+              task.stage === 'downloading' ||
+              task.stage === 'waiting_transfer' ||
+              task.stage === 'resolving_transfer' ||
+              task.stage === 'resolving_host';
+            const canResume = (task.stage === 'paused' || task.stage === 'failed') && task.canResume;
+            const logsExpanded = Boolean(openLogs[task.id]);
+
+            return (
+              <div key={task.id} className={styles.card}>
+                <div className={styles.top}>
+                  <div className={styles.left}>
+                    {task.gameCover && (
+                      <img src={task.gameCover} alt={task.gameTitle} className={styles.thumb} />
+                    )}
+                    <div className={styles.titleGroup}>
+                      <h3 onClick={() => openGame(task.gameSlug)}>{task.gameTitle}</h3>
+                      <div className={styles.sub}>
+                        <Badge tone={badge.tone}>{badge.label}</Badge>
+                        <span>Host: {task.host}</span>
+                        {task.variant && <span>· {task.variant}</span>}
+                        {task.partTotal && (
+                          <span>
+                            · Part {task.partIndex}/{task.partTotal}
+                          </span>
+                        )}
+                        {task.checksumVerified && task.checksumVerified !== 'none' && (
+                          <Badge tone="success">
+                            <ShieldCheck size={10} /> {task.checksumVerified.toUpperCase()} Verified
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={styles.controls}>
+                    {task.stage === 'completed' && (
+                      <Button variant="success" size="sm" onClick={() => launchGame(task.gameSlug)}>
+                        <Play size={13} /> Play
+                      </Button>
+                    )}
+                    {task.stage === 'queued' && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => window.lz.downloads.reorder(task.id, 'up')}
+                          title="Move up in queue"
+                        >
+                          <ArrowUp size={13} />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => window.lz.downloads.reorder(task.id, 'down')}
+                          title="Move down in queue"
+                        >
+                          <ArrowDown size={13} />
+                        </Button>
+                      </>
+                    )}
+                    {canPause && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => window.lz.downloads.pause(task.id)}
+                      >
+                        <Pause size={13} /> Pause
+                      </Button>
+                    )}
+                    {canResume && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => window.lz.downloads.resume(task.id)}
+                      >
+                        {task.stage === 'paused' ? <Play size={13} /> : <RotateCcw size={13} />}
+                        {task.stage === 'paused' ? 'Resume' : 'Retry'}
+                      </Button>
+                    )}
+                    {task.attemptsLog.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setOpenLogs((prev) => ({ ...prev, [task.id]: !prev[task.id] }))
+                        }
+                      >
+                        Log ({task.attemptsLog.length})
+                        {logsExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      </Button>
+                    )}
+                    {isActive ? (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => window.lz.downloads.cancel(task.id)}
+                      >
+                        <X size={13} /> Cancel
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => window.lz.downloads.remove(task.id)}
+                        title="Remove from list"
+                      >
+                        <Trash2 size={13} />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className={styles.progressTrack}>
+                  <div
+                    className={`${styles.progressFill} ${
+                      task.stage === 'completed'
+                        ? styles.progressDone
+                        : task.stage === 'failed'
+                          ? styles.progressError
+                          : ''
+                    }`}
+                    style={{ width: `${task.stage === 'completed' ? 100 : task.progress}%` }}
+                  />
+                </div>
+
+                <div className={styles.statsRow}>
+                  <span>
+                    {task.stage === 'completed' ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#86efac' }}>
+                        <CheckCircle2 size={13} /> {task.stageMessage}
+                      </span>
+                    ) : (
+                      task.stageMessage
+                    )}
+                  </span>
+
+                  <span>
+                    {task.totalBytes > 0
+                      ? `${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}`
+                      : task.downloadedBytes > 0
+                        ? formatBytes(task.downloadedBytes)
+                        : ''}
+                    {task.speedBytesPerSec > 0 ? ` · ${formatSpeed(task.speedBytesPerSec)}` : ''}
+                    {task.etaSeconds !== undefined ? ` · ETA ${formatEta(task.etaSeconds)}` : ''}
+                  </span>
+                </div>
+
+                {logsExpanded && (
+                  <div className={styles.logs}>
+                    {task.attemptsLog.map((line, idx) => (
+                      <div key={idx}>{line}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

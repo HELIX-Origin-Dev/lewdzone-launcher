@@ -1,0 +1,73 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.header {
+  @include flex-between;
+  gap: 12px;
+
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: $text-secondary;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+  gap: 16px;
+}
+
+.listLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.headerControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.skeleton {
+  height: 265px;
+  border-radius: $radius-md;
+  background: linear-gradient(90deg, $bg-card 25%, $bg-elevated 50%, $bg-card 75%);
+  background-size: 200% 100%;
+  animation: pulse 1.3s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.pagination {
+  @include flex-center;
+  gap: 10px;
+  padding: 12px 0 8px;
+}
+
+.pageInfo {
+  font-size: 13px;
+  font-weight: 600;
+  color: $text-secondary;
+  padding: 0 8px;
+}
