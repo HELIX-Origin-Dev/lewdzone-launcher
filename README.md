@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/branding/banners/readme-banner-1280x320.png" alt="LewdZone Launcher Banner" width="100%" />
+</p>
+
 # LewdZone Launcher
 
 A clean, modern desktop game storefront, multi-host download manager, and game library launcher powered by [LewdZone.com](https://lewdzone.com/) — with zero accounts required, automated transfer link handling, built-in AdShield protection, automatic archive extraction, and engine-aware launching.
