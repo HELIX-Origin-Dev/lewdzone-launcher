@@ -5,9 +5,11 @@ import {
   Flame,
   Gamepad2,
   Grid2x2,
+  LogIn,
   Settings,
   Sparkles,
   Star,
+  UserCheck,
 } from 'lucide-react';
 import { useLauncher } from '@/context/LauncherContext';
 import { DiscordButton } from '@/components/ui/DiscordButton';
@@ -15,7 +17,8 @@ import { formatSpeed } from '@shared/format';
 import styles from './Sidebar.module.scss';
 
 export const Sidebar: React.FC = () => {
-  const { view, navigate, library, downloads, activeDownloadsCount, catalogQuery } = useLauncher();
+  const { view, navigate, library, downloads, activeDownloadsCount, catalogQuery, authState, openAuthWindow } =
+    useLauncher();
 
   const activeTask = downloads.find(
     (d) => d.stage !== 'completed' && d.stage !== 'failed' && d.stage !== 'cancelled'
@@ -145,6 +148,24 @@ export const Sidebar: React.FC = () => {
         <div className={styles.communityWrap}>
           <DiscordButton variant="sidebar" size="sm" label="LewdZone Discord" />
         </div>
+        <button
+          className={styles.navItem}
+          onClick={() => {
+            if (authState.isAuthenticated) navigate('settings');
+            else void openAuthWindow();
+          }}
+          title={
+            authState.isAuthenticated
+              ? `Signed in as ${authState.user?.name}`
+              : 'Sign in to LewdZone to unlock community mirrors & profile sync'
+          }
+        >
+          <span className={styles.navItemLeft}>
+            {authState.isAuthenticated ? <UserCheck size={16} color="#22c55e" /> : <LogIn size={16} />}
+            <span>{authState.isAuthenticated ? authState.user?.name || 'Profile' : 'Sign In'}</span>
+          </span>
+          {authState.isAuthenticated && <span className={styles.counter}>Online</span>}
+        </button>
         <button
           className={`${styles.navItem} ${view === 'settings' ? styles.active : ''}`}
           onClick={() => navigate('settings')}

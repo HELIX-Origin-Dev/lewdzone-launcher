@@ -39,7 +39,14 @@ const ENGINES: EngineFilter[] = [
 
 const STATES: StateFilter[] = ['All', 'Finished', 'Ongoing', 'Demo', 'Onhold', 'Abandoned'];
 
-const SORTS: SortOption[] = ['Last Update', 'Popularity', 'Rating', 'New to Old', 'Old to New'];
+const SORTS: SortOption[] = [
+  'Last Update',
+  'Popularity',
+  'Trending',
+  'Rating',
+  'New to Old',
+  'Old to New',
+];
 
 export const FilterBar: React.FC<FilterBarProps> = ({ query, onChange }) => {
   const { catalogTags } = useLauncher();

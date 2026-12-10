@@ -5,16 +5,17 @@ import { CURATED_TAGS } from '../../shared/tags';
 import {
   buildCatalogUrl,
   LEWDZONE_BASE_URL,
+  mergeMirrorLists,
   parseCatalogHtml,
   parseCatalogTagsHtml,
   parseGameDetailHtml,
   parseHomeFeaturedHtml,
+  parseHomeRailsHtml,
+  parsePlatformsPayload,
   parseSiteDiscordUrl,
 } from '../../shared/lewdzoneParser';
+import { USER_AGENT } from './httpUtils';
 import { getStandardAppDirs } from './store';
-
-const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 interface CacheEntry<T> {
   data: T;
@@ -42,14 +43,28 @@ class TtlCache {
 
 const cache = new TtlCache();
 
+function isElectronRuntime(): boolean {
+  return Boolean(process.versions && (process.versions as Record<string, string | undefined>).electron);
+}
+
+async function performFetch(url: string, accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'): Promise<Response> {
+  const headers: Record<string, string> = {
+    'User-Agent': USER_AGENT,
+    Accept: accept,
+    'Accept-Language': 'en-US,en;q=0.9',
+  };
+
+  if (isElectronRuntime()) {
+    // Lazy-require authService only inside Electron so Node CLI checks (`check::live`) never fail importing `electron`
+    const { fetchWithLzSession } = require('./authService') as typeof import('./authService');
+    return fetchWithLzSession(url, { headers });
+  }
+
+  return fetch(url, { headers });
+}
+
 async function fetchHtml(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-  });
+  const res = await performFetch(url);
   if (!res.ok) {
     throw new Error(`LewdZone returned HTTP ${res.status} for ${url}`);
   }
@@ -63,18 +78,28 @@ export async function getHomeData(forceRefresh = false): Promise<HomeData> {
     if (hit) return hit;
   }
 
-  const [homeHtml, popCatalog, recentCatalog, newCatalog] = await Promise.all([
-    fetchHtml(`${LEWDZONE_BASE_URL}/`),
-    getCatalog({ sort: 'Popularity', page: 1 }),
-    getCatalog({ sort: 'Last Update', page: 1 }),
-    getCatalog({ sort: 'New to Old', page: 1 }),
+  const homeHtml = await fetchHtml(`${LEWDZONE_BASE_URL}/`);
+  const rails = parseHomeRailsHtml(homeHtml);
+
+  const [popFallback, recentFallback, newFallback] = await Promise.all([
+    rails.popular.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Popularity', page: 1 }),
+    rails.recentlyUpdated.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Last Update', page: 1 }),
+    rails.newGames.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'New to Old', page: 1 }),
   ]);
 
+  const popular = (rails.popular.length >= 6 ? rails.popular : popFallback?.games || []).slice(0, 12);
+  const recentlyUpdated = (
+    rails.recentlyUpdated.length >= 6 ? rails.recentlyUpdated : recentFallback?.games || []
+  ).slice(0, 12);
+  const newGames = (rails.newGames.length >= 6 ? rails.newGames : newFallback?.games || []).slice(0, 12);
+
   const data: HomeData = {
-    featured: parseHomeFeaturedHtml(homeHtml, popCatalog.games),
-    popular: popCatalog.games.slice(0, 12),
-    recentlyUpdated: recentCatalog.games.slice(0, 12),
-    newGames: newCatalog.games.slice(0, 12),
+    featured: parseHomeFeaturedHtml(homeHtml, popular),
+    popular,
+    recentlyUpdated,
+    newGames,
+    topRated: rails.topRated.slice(0, 12),
+    completed: rails.completed.slice(0, 12),
     discordUrl: parseSiteDiscordUrl(homeHtml),
   };
 
@@ -94,16 +119,52 @@ export async function getCatalog(query: CatalogQuery): Promise<CatalogResult> {
   return result;
 }
 
-export async function getGameDetail(slug: string, forceRefresh = false): Promise<GameDetail> {
-  const key = `game:${slug}`;
+export async function getGameDetail(
+  slug: string,
+  forceRefresh = false,
+  version?: string
+): Promise<GameDetail> {
+  const verKey = (version || '').trim();
+  const key = `game:${slug}:${verKey || 'latest'}`;
   if (!forceRefresh) {
     const hit = cache.get<GameDetail>(key);
     if (hit) return hit;
   }
 
-  const url = `${LEWDZONE_BASE_URL}/game/${encodeURIComponent(slug)}/`;
+  const baseUrl = `${LEWDZONE_BASE_URL}/game/${encodeURIComponent(slug)}/`;
+  const url = verKey ? `${baseUrl}?ver=${encodeURIComponent(verKey)}` : baseUrl;
   const html = await fetchHtml(url);
-  const detail = parseGameDetailHtml(html, slug, url);
+  let detail = parseGameDetailHtml(html, slug, url);
+
+  // When authenticated in Electron, unlock community mirrors via /api/lz/more-hosts
+  if (isElectronRuntime()) {
+    try {
+      const { getAuthState } = require('./authService') as typeof import('./authService');
+      if (getAuthState().isAuthenticated) {
+        const params = new URLSearchParams({ slug });
+        if (verKey) params.set('ver', verKey);
+        const mhRes = await performFetch(
+          `${LEWDZONE_BASE_URL}/api/lz/more-hosts?${params.toString()}`,
+          'application/json'
+        );
+        if (mhRes.ok) {
+          const mhJson = await mhRes.json();
+          const unlockedMirrors = parsePlatformsPayload(mhJson);
+          if (unlockedMirrors.length > 0) {
+            detail = {
+              ...detail,
+              mirrors: mergeMirrorLists(detail.mirrors, unlockedMirrors),
+              lockedMirrorsCount: 0,
+              lockedMirrorsSummary: undefined,
+            };
+          }
+        }
+      }
+    } catch {
+      // keep official mirrors if /api/lz/more-hosts is temporarily unavailable
+    }
+  }
+
   cache.set(key, detail, 10 * 60 * 1000);
   return detail;
 }
@@ -151,7 +212,7 @@ export async function getDynamicCatalogTags(forceRefresh = false): Promise<TagIt
   }
 
   try {
-    const html = await fetchHtml(`${LEWDZONE_BASE_URL}/games/`);
+    const html = await fetchHtml(`${LEWDZONE_BASE_URL}/game-genres/`);
     const tags = parseCatalogTagsHtml(html);
 
     if (tags.length > 0) {

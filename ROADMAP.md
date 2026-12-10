@@ -1,10 +1,10 @@
 # Roadmap
 
-This document tracks the planned milestones and feature evolution for **LewdZone Launcher**. Semantic version tags are assigned strictly at release time rather than pre-allocated here.
+This document tracks the planned milestones and feature evolution for **LZ Launcher** (formerly *LewdZone Launcher*). Semantic version tags are assigned strictly at release time rather than pre-allocated here.
 
 ---
 
-## Milestone 1 — Core Storefront, Multi-Host Downloader & Library *(Current)*
+## Milestone 1 — Core Storefront, Multi-Host Downloader & Library *(Completed)*
 
 - [x] Deep site research & host census (`lewdzone.com` catalog, `/go/api.php`, 21 external cloud hosts)
 - [x] Modular Electron + React + TypeScript + Vite + Modular SCSS architecture
@@ -27,7 +27,7 @@ This document tracks the planned milestones and feature evolution for **LewdZone
 - [x] **Automated Save-Game Backup & Restore**: Engine-aware save directory detection (Ren'Py `options.rpy` / AppData / local `game/saves`, RPG Maker `www/save`, Unity `LocalLow`, Wolf RPG, or custom folder) with versioned snapshots & 1-click restore
 - [x] **In-Place Game Updates**: Automatically snapshots saves and stashes/restores local in-folder save directories when installing a newer build over an existing library title
 - [x] **Download Pause & Resume**: HTTP `Range` & MEGA byte-offset pause/resume with `.part` preservation and persistent resumable queue across restarts
-- [x] **Dynamic Full Tag Sync**: Auto-syncs all 118+ live catalog tags from `/games/` into local cache with 24-hour TTL and manual resync button
+- [x] **Dynamic Full Tag Sync**: Auto-syncs all 128+ live catalog tags from `/game-genres/` into local cache with 24-hour TTL and manual resync button
 
 ---
 
@@ -48,3 +48,29 @@ This document tracks the planned milestones and feature evolution for **LewdZone
 - [x] **Theme Accent Presets & Compact/List View Modes**: 5 live CSS-variable accent presets (`Crimson`, `LZ Cyan`, `Violet`, `Emerald`, `Amber`) plus Grid & Compact List toggle in Catalog and Library
 - [x] **Launch Privacy Lock & Boss Key**: Salted SHA-256 PIN lock screen on launch / on demand + global `Ctrl+Shift+B` Boss Key (instant cover blur & hide)
 - [x] **Native Android Companion App**: Capacitor Android wrapper (`android/`, `capacitor.config.ts`, `src/platform/`) reusing `src/` React + Modular SCSS UI and shared `shared/lewdzoneParser.ts` / `shared/transfer.ts`, with native `LewdZoneNativePlugin` streaming downloader, `FileProvider` APK install intent, installed package launcher, and ad-blocked `SafeDownloadActivity` WebView
+
+---
+
+## Milestone 5 — Next.js Site Recovery, App Rename & Per-User Profiles *(In Progress)*
+
+- [x] **Re-research LewdZone Next.js Migration (`2026-12-10`)**: Updated `research/` specifications for `lewdzone.com`'s Next.js App Router DOM (`article.gc` cards, `self.__next_f` RSC payloads, `/api/lz/more-hosts`, Auth.js `/api/auth/*`, `/api/search`, `/game-genres/`)
+- [x] **Rename App to LZ Launcher**: Updated branding, Electron `productName` / `appId` / `artifactName`, NSIS/DMG titles, UI headers, and Android `app_name` (with automatic fallback migration from legacy `LewdZone Launcher` storage)
+- [x] **Storefront & Mirror Parser Recovery**: Updated `shared/lewdzoneParser.ts` and `lewdzoneClient.ts` / `capacitorBridge.ts` to extract `slides`, homepage rails, `article.gc` catalog cards, `Trending` sort, multi-platform RSC `platforms` download trees, and historical version selection (`?ver=`)
+- [x] **Per-User Profile Authentication & Community Mirror Unlock**: Added `electron/services/authService.ts` (`persist:lz` partition with clean generic Chrome User-Agent for Google OAuth compatibility), direct credentials login, Safe Browser Sign-In window, `/api/lz/more-hosts` unlocking for community mirrors (Pixeldrain, Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), and remote favorites toggle (`/api/favorites/toggle`, `/api/user/game-state`)
+- [ ] **Remote Profile Views & Shelf Sync UI**: Dedicated launcher views/tabs for synced **Profile Favorites**, **Remote Library Shelves** (`/profile/library`, `/profile/lists`), **Play History** (`/profile/history`), and **Notifications** (`/api/notifications`)
+- [ ] **Fast JSON Search Autocomplete**: Wire `GET /api/search?q=...` into the titlebar search input for instant live typeahead results
+- [ ] **Regenerate Branded Installer / Social / Icon Assets**: Refresh `LZ Launcher` artwork (`sidebar.bmp`, `dmg-background.png`, social cards, docs pages) and validate Android Capacitor sync
+
+---
+
+## Milestone 6 — LewdZone Community & Ecosystem Features *(Planned)*
+
+Based on the expanded Next.js feature set discovered on `lewdzone.com`:
+
+- [ ] **Per-Game Forums & Discussions**: Surface game forum threads & help topics (`/forum/games/`, `/forum/game/{slug}/discussions/`, `/forum/game/{slug}/help/`) and thread following (`/api/forum/games/{id}/follow`) inside Game Detail
+- [ ] **Reviews, Comments & Star Rating Submission**: Display and submit user reviews/comments (`/api/games/{id}/reviews`, `/api/comments`) when signed in
+- [ ] **Historical Version Changelog Viewer**: Fetch per-version patch notes dynamically via `/api/lz/version-notes?slug={slug}&id={versionId}`
+- [ ] **Live Download & Popularity Charts**: Surface monthly/daily view & download trends from `/api/lz/game-stats?slug={slug}`
+- [ ] **In-App Broken Link Reporting & Update Requests**: Submit `/api/link-reports` directly from failed mirror attempts and browse/vote on `/requests/` (`/api/requests`, `/api/requests/{id}/vote`)
+- [ ] **Community Discovery Feeds**: Browse **Developers** (`/developers/`), **Member Lists** (`/lists/`), **Blog** (`/blog/`), **A–Z Index** (`/a-z-games/`), and **Leaderboard / Points** (`/leaderboard/`, `/api/points/me`)
+- [ ] **Cloud Saves Inspection**: View/sync profile cloud saves (`/profile/saves`) alongside local save-backup snapshots

@@ -5,6 +5,7 @@ import type {
   ExtraLink,
   GameDetail,
   GameSummary,
+  GameVersionEntry,
   MirrorLink,
   MirrorPlatform,
   TagItem,
@@ -15,6 +16,14 @@ import { decodeTransferToken, extractTokenFromHref } from './transfer';
 
 export const LEWDZONE_BASE_URL = 'https://lewdzone.com';
 
+export function resolveLewdZoneUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('//')) return `https:${trimmed}`;
+  if (trimmed.startsWith('/')) return `${LEWDZONE_BASE_URL}${trimmed}`;
+  return trimmed;
+}
+
 function slugFromUrl(url: string): string {
   const m = url.match(/\/game\/([^/?#]+)\/?/i);
   return m ? m[1] : '';
@@ -24,19 +33,13 @@ function cleanText(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-function extractPlatforms($el: cheerio.Cheerio<any>): string[] {
-  const platforms: string[] = [];
-  $el.find('i').each((_, icon) => {
-    const cls = ($el.find(icon).attr('class') || '').toLowerCase();
-    if (cls.includes('fa-windows') && !platforms.includes('Windows')) platforms.push('Windows');
-    if (cls.includes('fa-apple') && !platforms.includes('Mac')) platforms.push('Mac');
-    if (cls.includes('fa-linux') && !platforms.includes('Linux')) platforms.push('Linux');
-    if (cls.includes('fa-android') && !platforms.includes('Android')) platforms.push('Android');
-    if ((cls.includes('fa-globe') || cls.includes('fa-html5')) && !platforms.includes('Web')) {
-      platforms.push('Web');
-    }
-  });
-  return platforms;
+function capitalizeState(raw: string): string {
+  const s = cleanText(raw);
+  if (!s) return '';
+  const lower = s.toLowerCase();
+  if (lower === 'completed' || lower === 'finished') return 'Finished';
+  if (lower === 'on hold' || lower === 'onhold') return 'Onhold';
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function parseHumanSizeToBytes(sizeText: string): number | undefined {
@@ -56,28 +59,160 @@ function parseHumanSizeToBytes(sizeText: string): number | undefined {
   return Math.round(val * mult);
 }
 
-function parseCompactCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
+function extractCleanTagLabel($a: cheerio.Cheerio<any>): string {
+  const $clone = $a.clone();
+  $clone.find('.tabular-nums').remove();
+  $clone.find('span').each((_, sp) => {
+    if (/^[\d,]+$/.test(cleanText($clone.find(sp).text()))) {
+      $clone.find(sp).remove();
+    }
+  });
+  return cleanText($clone.text());
+}
+
+/**
+ * Extracts and concatenates Next.js App Router `self.__next_f.push([1,"..."])` payloads.
+ */
+export function extractNextFlightPayload(html: string): string {
+  const chunks: string[] = [];
+  const re = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    try {
+      chunks.push(JSON.parse(`"${m[1]}"`) as string);
+    } catch {
+      chunks.push(m[1]);
+    }
+  }
+  return chunks.join('');
+}
+
+function extractBalancedJson(text: string, marker: string): unknown | null {
+  const idx = text.indexOf(marker);
+  if (idx < 0) return null;
+
+  // Find opening '{' or '[' at or after marker
+  let start = idx;
+  if (text[start] !== '{' && text[start] !== '[') {
+    const brace = text.indexOf('{', idx);
+    const bracket = text.indexOf('[', idx);
+    if (brace === -1 && bracket === -1) return null;
+    start = brace !== -1 && (bracket === -1 || brace < bracket) ? brace : bracket;
+  }
+
+  const openChar = text[start];
+  const closeChar = openChar === '{' ? '}' : ']';
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (esc) {
+      esc = false;
+      continue;
+    }
+    if (c === '\\' && inStr) {
+      esc = true;
+      continue;
+    }
+    if (c === '"') {
+      inStr = !inStr;
+      continue;
+    }
+    if (inStr) continue;
+    if (c === openChar) depth++;
+    else if (c === closeChar) {
+      depth--;
+      if (depth === 0) {
+        try {
+          return JSON.parse(text.slice(start, i + 1));
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
   const $card = $(el);
-  const href = $card.find('a[href*="/game/"]').first().attr('href') || '';
+  const href =
+    $card.find('a.gc-title[href]').first().attr('href') ||
+    $card.find('a.gc-cover[href]').first().attr('href') ||
+    $card.find('a[href*="/game/"]').first().attr('href') ||
+    '';
   const slug = slugFromUrl(href);
   if (!slug) return null;
 
-  const $img = $card.find('.img-wrap img').first();
-  const coverUrl = $img.attr('src') || $img.attr('data-src') || '';
-  const state = $card.find('.gameState').attr('title') || '';
-  const $h4 = $card.find('h4').first();
-  const engine = cleanText($h4.find('.engine').text()) || cleanText($card.find('.engine').first().text());
-  const version = cleanText($h4.find('.version-tag').text()).replace(/^v\.?\s*/i, '');
+  const $img = $card.find('img.gc-img, img[data-cover], img').first();
+  const coverUrl = resolveLewdZoneUrl($img.attr('src') || $img.attr('data-src') || '');
+
   const title =
-    cleanText($h4.attr('title') || '') ||
-    cleanText($h4.clone().children().remove().end().text());
-  const excerpt = cleanText($card.find('.content').text());
-  const developer = cleanText($card.find('.developer').text());
-  const platforms = extractPlatforms($card.find('.entry-platform'));
+    cleanText($card.find('a.gc-title').first().text()) ||
+    cleanText($card.find('a.gc-cover').first().attr('aria-label') || '') ||
+    slug;
+
+  const developer = cleanText($card.find('.gc-sub a').first().text());
+  const stateRaw =
+    $card.find('.gc-sub .gst').first().attr('title') ||
+    $card.find('.gc-sub .gst title').first().text() ||
+    $card.find('.gc-pop .gc-facts .gst').first().attr('title') ||
+    '';
+  const state = capitalizeState(stateRaw);
+
+  const version = cleanText($card.find('.gc-sub .gc-ver span').first().text()).replace(/^v\.?\s*/i, '');
+
+  let rating: number | undefined;
+  let views: string | undefined;
+  $card.find('.gc-meta .gc-ib').each((_, ib) => {
+    const $ib = $(ib);
+    const txt = cleanText($ib.text());
+    if (!txt) return;
+    const useHref = $ib.find('use').attr('href') || '';
+    if (useHref.includes('star') || /^\d+(?:\.\d+)?$/.test(txt)) {
+      const val = parseFloat(txt);
+      if (Number.isFinite(val) && rating === undefined) rating = val;
+    } else if (useHref.includes('eye') || /[\d.]+[KM]?$/i.test(txt)) {
+      views = txt;
+    }
+  });
+
+  const excerpt = cleanText($card.find('.gc-pop .gc-premise').text());
+
+  let engine = '';
+  let updatedAt = '';
+  const dotText = cleanText($card.find('.gc-pop .gc-dot').text());
+  if (dotText) {
+    const parts = dotText.split('·').map((p) => cleanText(p)).filter(Boolean);
+    if (parts.length >= 1) {
+      if (/^updated\s+/i.test(parts[0])) {
+        updatedAt = parts[0].replace(/^updated\s+/i, '');
+      } else {
+        engine = parts[0];
+      }
+    }
+    if (parts.length >= 2) {
+      updatedAt = parts[1].replace(/^updated\s+/i, '');
+    }
+  }
+
+  const tags: TagItem[] = [];
+  const seenTags = new Set<string>();
+  $card.find('.gc-pop ul[aria-label="Tags"] a[href*="/game-genre/"]').each((_, a) => {
+    const tHref = $(a).attr('href') || '';
+    const m = tHref.match(/\/game-genre\/([^/?#]+)\/?/i);
+    const label = extractCleanTagLabel($(a));
+    if (m && label && !seenTags.has(m[1])) {
+      seenTags.add(m[1]);
+      tags.push({ slug: m[1], label });
+    }
+  });
 
   return {
     slug,
-    url: href.startsWith('http') ? href : `${LEWDZONE_BASE_URL}${href}`,
+    url: resolveLewdZoneUrl(href),
     title: title || slug,
     version,
     developer,
@@ -87,68 +222,47 @@ function parseCompactCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
     imageCount: coverUrl ? 1 : 0,
     state,
     engine,
-    platforms,
-    tags: [],
+    platforms: [],
+    tags,
+    rating,
+    updatedAt: updatedAt || undefined,
+    views: views || undefined,
   };
 }
 
-function parseDetailedCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
+function parseLegacyCompactCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
   const $card = $(el);
   const href = $card.find('a[href*="/game/"]').first().attr('href') || '';
   const slug = slugFromUrl(href);
   if (!slug) return null;
 
-  const previewImages: string[] = [];
-  $card.find('.img-wrap img').each((_, img) => {
-    const src = $(img).attr('src') || $(img).attr('data-src') || '';
-    if (src && !previewImages.includes(src)) previewImages.push(src);
-  });
-
-  const coverUrl = previewImages[0] || '';
-  const imageCount = parseInt(cleanText($card.find('.imageCount').text()), 10) || previewImages.length;
-  const state = $card.find('.gameState').attr('title') || '';
-
-  const $h4 = $card.find('.detailedBody h4').first();
+  const $img = $card.find('.img-wrap img, img').first();
+  const coverUrl = resolveLewdZoneUrl($img.attr('src') || $img.attr('data-src') || '');
+  const state = capitalizeState($card.find('.gameState').attr('title') || '');
+  const $h4 = $card.find('h4').first();
+  const engine = cleanText($h4.find('.engine').text()) || cleanText($card.find('.engine').first().text());
   const version = cleanText($h4.find('.version-tag').text()).replace(/^v\.?\s*/i, '');
-  const developer = cleanText($h4.find('small').text()).replace(/^by\s+/i, '');
   const title =
     cleanText($h4.attr('title') || '') ||
-    cleanText($h4.clone().children().remove().end().text());
-
-  const excerpt = cleanText($card.find('.detailedBody .content').text());
-
-  const tags: TagItem[] = [];
-  $card.find('.taglist a[rel="tag"]').each((_, a) => {
-    const tHref = $(a).attr('href') || '';
-    const m = tHref.match(/\/game-genre\/([^/?#]+)\/?/i);
-    const label = cleanText($(a).text());
-    if (m && label) tags.push({ slug: m[1], label });
-  });
-
-  const $meta = $card.find('.post-meta');
-  const engine = cleanText($meta.find('.engine').text());
-  const platforms = extractPlatforms($meta.find('.entry-platform'));
-  const updatedAt = cleanText($meta.find('.entry-date[title*="update" i]').text());
-  const releasedAt = cleanText($meta.find('.entry-date[title*="release" i]').text());
-  const views = cleanText($meta.find('.entry-view').text());
+    cleanText($h4.clone().children().remove().end().text()) ||
+    cleanText($card.text());
+  const excerpt = cleanText($card.find('.content').text());
+  const developer = cleanText($card.find('.developer').text());
 
   return {
     slug,
-    url: href.startsWith('http') ? href : `${LEWDZONE_BASE_URL}${href}`,
+    url: resolveLewdZoneUrl(href),
     title: title || slug,
     version,
     developer,
     excerpt,
     coverUrl,
-    previewImages,
-    imageCount,
+    previewImages: coverUrl ? [coverUrl] : [],
+    imageCount: coverUrl ? 1 : 0,
     state,
     engine,
-    platforms,
-    tags,
-    updatedAt: updatedAt || undefined,
-    releasedAt: releasedAt || undefined,
-    views: views || undefined,
+    platforms: [],
+    tags: [],
   };
 }
 
@@ -169,7 +283,7 @@ export function buildCatalogUrl(query: CatalogQuery): { page: number; url: strin
 }
 
 const DISCORD_SKIP_CONTAINER_SELECTOR =
-  '.item.games, .post-content, .entry-content, .comments, article, .related';
+  'article.gc, .item.games, .prose-game, .post-content, .entry-content, .comments, .related';
 
 const DISCORD_SCOPE_SELECTORS = [
   'header a[href], nav a[href], .navbar a[href], .dropdown-menu a[href], .sub-menu a[href], .menu a[href], .site-header a[href]',
@@ -178,8 +292,7 @@ const DISCORD_SCOPE_SELECTORS = [
 ];
 
 /**
- * Extracts and validates the official LewdZone Discord invite link from site chrome
- * (navigation / More dropdown, footer, or non-game page fallback).
+ * Extracts and validates the official LewdZone Discord invite link from site chrome.
  */
 export function parseSiteDiscordUrl(html: string): string | undefined {
   const $ = cheerio.load(html);
@@ -205,23 +318,68 @@ export function parseSiteDiscordUrl(html: string): string | undefined {
     if (preferredValid) return preferredValid;
     if (firstValid) return firstValid;
   }
-  return undefined;
+
+  // Fallback: check RSC payload for discord invite URL
+  const rsc = extractNextFlightPayload(html);
+  const m = rsc.match(/https?:\/\/(?:discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]{2,64}/i);
+  return m ? normalizeDiscordInviteUrl(m[0]) : undefined;
+}
+
+interface RawRscSlide {
+  id?: number;
+  slug?: string;
+  title?: string;
+  cover?: string;
+  coverThumb?: string;
+  premise?: string;
+  developer?: string;
+  version?: string;
+  state?: string;
+  updatedAgo?: string;
 }
 
 export function parseHomeFeaturedHtml(homeHtml: string, fallbackPopular: GameSummary[]): GameSummary[] {
-  const $ = cheerio.load(homeHtml);
   const featured: GameSummary[] = [];
   const seen = new Set<string>();
 
-  $('.featured .item.games, .featured-games .item.games, .carousel .item, .swiper-slide, .item.games')
-    .slice(0, 12)
-    .each((_, el) => {
-      const card = parseCompactCard($, el);
+  const rsc = extractNextFlightPayload(homeHtml);
+  const slides = extractBalancedJson(rsc, '"slides":[') as RawRscSlide[] | null;
+  if (Array.isArray(slides)) {
+    for (const s of slides) {
+      if (!s?.slug || seen.has(s.slug)) continue;
+      seen.add(s.slug);
+      const coverUrl = resolveLewdZoneUrl(s.cover || s.coverThumb || '');
+      featured.push({
+        postId: typeof s.id === 'number' ? s.id : undefined,
+        slug: s.slug,
+        url: `${LEWDZONE_BASE_URL}/game/${s.slug}/`,
+        title: cleanText(s.title || s.slug),
+        version: cleanText(s.version || '').replace(/^v\.?\s*/i, ''),
+        developer: cleanText(s.developer || ''),
+        excerpt: cleanText(s.premise || ''),
+        coverUrl,
+        previewImages: coverUrl ? [coverUrl] : [],
+        imageCount: coverUrl ? 1 : 0,
+        state: capitalizeState(s.state || ''),
+        engine: '',
+        platforms: [],
+        tags: [],
+        updatedAt: s.updatedAgo ? cleanText(s.updatedAgo) : undefined,
+      });
+      if (featured.length >= 8) break;
+    }
+  }
+
+  if (featured.length < 4) {
+    const $ = cheerio.load(homeHtml);
+    $('article.gc').slice(0, 12).each((_, el) => {
+      const card = parseGcCard($, el);
       if (card && !seen.has(card.slug) && featured.length < 6) {
         seen.add(card.slug);
         featured.push(card);
       }
     });
+  }
 
   if (featured.length < 4) {
     for (const g of fallbackPopular) {
@@ -235,22 +393,71 @@ export function parseHomeFeaturedHtml(homeHtml: string, fallbackPopular: GameSum
   return featured;
 }
 
+export function parseHomeRailsHtml(homeHtml: string): {
+  popular: GameSummary[];
+  recentlyUpdated: GameSummary[];
+  newGames: GameSummary[];
+  completed: GameSummary[];
+  topRated: GameSummary[];
+} {
+  const $ = cheerio.load(homeHtml);
+  const rails = {
+    popular: [] as GameSummary[],
+    recentlyUpdated: [] as GameSummary[],
+    newGames: [] as GameSummary[],
+    completed: [] as GameSummary[],
+    topRated: [] as GameSummary[],
+  };
+
+  $('section').each((_, sec) => {
+    const $sec = $(sec);
+    const $cards = $sec.find('article.gc');
+    if ($cards.length === 0) return;
+    const heading = cleanText($sec.find('h2').first().text()).toLowerCase();
+
+    const parsed: GameSummary[] = [];
+    const seen = new Set<string>();
+    $cards.each((__, cardEl) => {
+      const g = parseGcCard($, cardEl);
+      if (g && !seen.has(g.slug)) {
+        seen.add(g.slug);
+        parsed.push(g);
+      }
+    });
+
+    if (heading.includes('popular lately') && rails.popular.length === 0) {
+      rails.popular = parsed;
+    } else if (heading.includes('recently updated') && rails.recentlyUpdated.length === 0) {
+      rails.recentlyUpdated = parsed;
+    } else if (heading.includes('new on the site') && rails.newGames.length === 0) {
+      rails.newGames = parsed;
+    } else if (heading.includes('completed') && rails.completed.length === 0) {
+      rails.completed = parsed;
+    } else if (heading.includes('top rated') && rails.topRated.length === 0) {
+      rails.topRated = parsed;
+    }
+  });
+
+  return rails;
+}
+
 export function parseCatalogHtml(html: string, page: number): CatalogResult {
   const $ = cheerio.load(html);
   const games: GameSummary[] = [];
   const seen = new Set<string>();
 
-  $('.item.games.detailed').each((_, el) => {
-    const g = parseDetailedCard($, el);
+  $('article.gc').each((_, el) => {
+    const g = parseGcCard($, el);
     if (g && !seen.has(g.slug)) {
       seen.add(g.slug);
       games.push(g);
     }
   });
 
+  // Fallback for legacy markup if ever encountered
   if (games.length === 0) {
     $('.item.games').each((_, el) => {
-      const g = parseCompactCard($, el);
+      const g = parseLegacyCompactCard($, el);
       if (g && !seen.has(g.slug)) {
         seen.add(g.slug);
         games.push(g);
@@ -268,8 +475,51 @@ export function parseCatalogHtml(html: string, page: number): CatalogResult {
     }
   });
 
-  const title = cleanText($('h1.title').first().text()) || `Catalog — Page ${page}`;
+  const title = cleanText($('h1').first().text()) || `Catalog — Page ${page}`;
   return { page, totalPages, title, games };
+}
+
+export function parseProfileCollectionHtml(html: string): GameSummary[] {
+  const $ = cheerio.load(html);
+  const games: GameSummary[] = [];
+  const seen = new Set<string>();
+
+  $('article.gc').each((_, el) => {
+    const g = parseGcCard($, el);
+    if (g && !seen.has(g.slug)) {
+      seen.add(g.slug);
+      games.push(g);
+    }
+  });
+
+  if (games.length === 0) {
+    $('main a[href*="/game/"]').each((_, a) => {
+      const href = $(a).attr('href') || '';
+      const slug = slugFromUrl(href);
+      if (!slug || seen.has(slug)) return;
+      seen.add(slug);
+      const $card = $(a).closest('li, article, div');
+      const img = $card.find('img').first().attr('src') || '';
+      const title = cleanText($(a).text()) || slug;
+      games.push({
+        slug,
+        url: resolveLewdZoneUrl(href),
+        title,
+        version: '',
+        developer: '',
+        excerpt: '',
+        coverUrl: resolveLewdZoneUrl(img),
+        previewImages: img ? [resolveLewdZoneUrl(img)] : [],
+        imageCount: img ? 1 : 0,
+        state: '',
+        engine: '',
+        platforms: [],
+        tags: [],
+      });
+    });
+  }
+
+  return games;
 }
 
 function normalizePlatform(raw: string): MirrorPlatform {
@@ -311,63 +561,167 @@ function parseVariantAndSplit(
   return { variant };
 }
 
-function parseDownloadPane(
-  $: cheerio.CheerioAPI,
-  paneSelector: string,
-  source: 'official' | 'community'
-): MirrorLink[] {
-  const $pane = $(paneSelector);
-  if (!$pane.length) return [];
+interface RscDownloadLink {
+  host?: string;
+  token?: string;
+  url?: string;
+  lead?: boolean;
+  note?: string | null;
+}
+
+interface RscDownloadFile {
+  name?: string | null;
+  kind?: string | null;
+  label?: string | null;
+  part?: number | null;
+  parts?: number | null;
+  split?: boolean;
+  links?: RscDownloadLink[];
+}
+
+interface RscDownloadPlatform {
+  key?: string;
+  label?: string;
+  files?: RscDownloadFile[];
+}
+
+interface RscPlatformsPayload {
+  platforms?: RscDownloadPlatform[];
+}
+
+export function parsePlatformsPayload(payload: unknown): MirrorLink[] {
+  const data = payload as RscPlatformsPayload | null;
+  if (!data || !Array.isArray(data.platforms)) return [];
 
   const mirrors: MirrorLink[] = [];
-  let currentPlatform: MirrorPlatform = 'windows';
   let idx = 0;
 
-  $pane.find('span.windows, span.mac, span.linux, span.android, span.cg, a.downloadLink').each((_, node) => {
-    const $node = $(node);
-    if (node.tagName.toLowerCase() === 'span') {
-      const cls = $node.attr('class') || '';
-      currentPlatform = normalizePlatform(cls || $node.text());
-      return;
-    }
+  for (const plat of data.platforms) {
+    const platKey = normalizePlatform(plat.key || plat.label || 'windows');
+    for (const file of plat.files || []) {
+      const rawName = cleanText(file.name || file.label || '');
+      const kindTag =
+        file.kind && file.kind !== 'full' && !rawName.toLowerCase().includes(file.kind.toLowerCase())
+          ? ` (${file.kind})`
+          : '';
+      const variantBase = rawName ? `${rawName}${kindTag}` : file.kind === 'compressed' ? 'Compressed' : file.kind === 'update' ? 'Update Only' : 'Main Download';
 
-    const href = ($node.attr('href') || '').trim();
-    if (!href) return;
+      const isSplit = Boolean(file.split && file.part);
+      let splitGroup: string | undefined;
+      let splitPart: number | undefined;
+      if (isSplit) {
+        splitPart = Number(file.part);
+        const groupFromLabel = cleanText(file.label || '');
+        const groupFromName = cleanText(rawName.replace(/\s*(?:split\s*)?part\s*\d+\b.*$/i, '').replace(/[-–—:·]$/, ''));
+        splitGroup = groupFromLabel || groupFromName || 'Split Archive';
+      } else {
+        const parsedSplit = parseVariantAndSplit(variantBase, '');
+        splitGroup = parsedSplit.splitGroup;
+        splitPart = parsedSplit.splitPart;
+      }
 
-    const text = cleanText($node.text());
-    const token = extractTokenFromHref(href);
-    const decoded = token ? decodeTransferToken(token) : null;
+      for (const link of file.links || []) {
+        const token = (link.token || '').trim();
+        const directUrl = (link.url || '').trim();
+        if (!token && !directUrl) continue;
 
-    let hostSlug = (decoded?.h || '').toLowerCase();
-    if (!hostSlug) {
-      const clsMatch = ($node.attr('class') || '').match(/\bd-([a-z0-9_-]+)/i);
-      if (clsMatch) hostSlug = clsMatch[1].toLowerCase();
-    }
-    if (!hostSlug) {
-      try {
-        hostSlug = new URL(href).hostname.replace(/^www\./, '').split('.')[0].toLowerCase();
-      } catch {
-        hostSlug = 'unknown';
+        const decoded = token ? decodeTransferToken(token) : null;
+        let hostSlug = (decoded?.h || link.host || '').toLowerCase().trim();
+        if (hostSlug === 'bzzhr') hostSlug = 'buzzheavier';
+        if (!hostSlug && directUrl) {
+          try {
+            hostSlug = new URL(directUrl).hostname.replace(/^www\./, '').split('.')[0].toLowerCase();
+          } catch {
+            hostSlug = 'unknown';
+          }
+        }
+        if (!hostSlug) hostSlug = 'unknown';
+
+        const meta = getHostMeta(hostSlug);
+        const platform = decoded?.p ? normalizePlatform(decoded.p) : platKey;
+        const source: MirrorLink['source'] = link.lead ? 'official' : 'community';
+        const label =
+          variantBase && variantBase !== 'Main Download'
+            ? `${meta.label} (${variantBase})`
+            : meta.label;
+
+        mirrors.push({
+          id: `${source}-${hostSlug}-${platform}-${idx++}`,
+          source,
+          host: meta.slug,
+          hostLabel: meta.label,
+          tier: meta.tier,
+          platform,
+          label,
+          variant: variantBase,
+          splitGroup,
+          splitPart,
+          token: token || undefined,
+          directUrl: token ? undefined : resolveLewdZoneUrl(directUrl),
+          release: decoded?.r,
+          gamePostId: decoded?.g,
+        });
       }
     }
+  }
 
+  return mirrors;
+}
+
+export function mergeMirrorLists(primary: MirrorLink[], extra: MirrorLink[]): MirrorLink[] {
+  const out: MirrorLink[] = [];
+  const seen = new Set<string>();
+  for (const m of [...primary, ...extra]) {
+    const key = m.token
+      ? `tok:${m.token}`
+      : `url:${m.platform}:${m.host}:${m.variant}:${m.directUrl || m.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...m, id: `${m.source}-${m.host}-${m.platform}-${out.length}` });
+  }
+  return out;
+}
+
+function parseMirrorsFromRsc(rsc: string): MirrorLink[] {
+  const payload = extractBalancedJson(rsc, '{"platforms":[') as RscPlatformsPayload | null;
+  return parsePlatformsPayload(payload);
+}
+
+function parseMirrorsFromDownloadsDom($: cheerio.CheerioAPI): MirrorLink[] {
+  const mirrors: MirrorLink[] = [];
+  const activeTabLabel =
+    cleanText($('#downloads [role="tab"][aria-selected="true"]').first().text()) || 'windows';
+  const defaultPlat = normalizePlatform(activeTabLabel);
+  let idx = 0;
+
+  $('#downloads a[href*="/go/#t="]').each((_, a) => {
+    const $a = $(a);
+    const href = ($a.attr('href') || '').trim();
+    const token = extractTokenFromHref(href);
+    if (!token) return;
+    const decoded = decodeTransferToken(token);
+    const rawHost = cleanText($a.text()) || 'unknown';
+    let hostSlug = (decoded?.h || rawHost).toLowerCase().trim();
+    if (hostSlug === 'bzzhr') hostSlug = 'buzzheavier';
     const meta = getHostMeta(hostSlug);
-    const platform = decoded?.p ? normalizePlatform(decoded.p) : currentPlatform;
-    const { variant, splitGroup, splitPart } = parseVariantAndSplit(text, meta.label);
+    const platform = decoded?.p ? normalizePlatform(decoded.p) : defaultPlat;
+    const rowTitle = cleanText($a.closest('li').find('span').first().text());
+    const variant = rowTitle || 'Main Download';
+    const { splitGroup, splitPart } = parseVariantAndSplit(variant, meta.label);
+    const source: MirrorLink['source'] = $a.hasClass('lz-dl--lead') ? 'official' : 'community';
 
     mirrors.push({
-      id: `${source}-${hostSlug}-${platform}-${idx++}`,
+      id: `${source}-${meta.slug}-${platform}-${idx++}`,
       source,
-      host: hostSlug,
+      host: meta.slug,
       hostLabel: meta.label,
       tier: meta.tier,
       platform,
-      label: text || meta.label,
+      label: variant !== 'Main Download' ? `${meta.label} (${variant})` : meta.label,
       variant,
       splitGroup,
       splitPart,
-      token: token || undefined,
-      directUrl: token ? undefined : href,
+      token,
       release: decoded?.r,
       gamePostId: decoded?.g,
     });
@@ -562,217 +916,339 @@ function deriveExtraDisplayLabel(
   return rawText || hostname;
 }
 
+function sanitizeChangelogHtml($el: cheerio.Cheerio<any>): string | undefined {
+  if (!$el.length) return undefined;
+  const $ = cheerio.load($el.html() || '');
+  $('script, style, ins, iframe, object, embed, form, input, meta, link').remove();
+  $('*').each((_, node) => {
+    const attribs = (node as any).attribs || {};
+    for (const attrName of Object.keys(attribs)) {
+      const lower = attrName.toLowerCase();
+      const val = String(attribs[attrName] || '').trim();
+      if (lower.startsWith('on') || lower === 'style' || lower === 'srcdoc') {
+        $(node).removeAttr(attrName);
+      } else if ((lower === 'href' || lower === 'src') && /^(?:javascript|vbscript|data):/i.test(val)) {
+        $(node).removeAttr(attrName);
+      }
+    }
+  });
+  const cleaned = $.html().trim();
+  return cleaned || undefined;
+}
+
 export function parseGameDetailHtml(html: string, slug: string, url: string): GameDetail {
   const $ = cheerio.load(html);
+  const rsc = extractNextFlightPayload(html);
 
   let postId = 0;
-  const bodyClass = $('body').attr('class') || '';
-  const bodyIdM = bodyClass.match(/postid-(\d+)/);
-  if (bodyIdM) postId = parseInt(bodyIdM[1], 10);
+  const rscIdM = rsc.match(/"gameId":(\d+)/);
+  if (rscIdM) postId = parseInt(rscIdM[1], 10);
   if (!postId) {
-    const ratingName = $('input[name^="wp-postratings-"]').first().attr('name') || '';
-    const rm = ratingName.match(/wp-postratings-(\d+)/);
-    if (rm) postId = parseInt(rm[1], 10);
+    const bodyClass = $('body').attr('class') || '';
+    const bodyIdM = bodyClass.match(/postid-(\d+)/);
+    if (bodyIdM) postId = parseInt(bodyIdM[1], 10);
   }
 
-  const rawHeading = cleanText($('h1').first().text());
+  // Parse <dl> definition pairs from "Game details"
+  const dlMap = new Map<string, string>();
+  $('dl').each((_, dl) => {
+    $(dl)
+      .find('dt')
+      .each((__, dt) => {
+        const key = cleanText($(dt).text()).toLowerCase();
+        const dd = $(dt).next('dd');
+        if (key && dd.length) {
+          dlMap.set(key, cleanText(dd.text()));
+        }
+      });
+  });
+
+  const $h1 = $('[data-area="head"] h1, h1').first();
+  const rawHeading = cleanText($h1.text());
   const ogTitle = $('meta[property="og:title"]').attr('content') || '';
+  const titleFromH1 = cleanText($h1.clone().find('span').remove().end().text())
+    .replace(/\s*\[(?:Ongoing|Finished|Abandoned|Onhold|Demo)\]\s*/i, ' ')
+    .replace(/\s*-\s*Version:.*$/i, '')
+    .trim();
   const title =
-    rawHeading
-      .replace(/\s*\[(?:Ongoing|Finished|Abandoned|Onhold|Demo)\]\s*/i, ' ')
-      .replace(/\s*-\s*Version:.*$/i, '')
-      .trim() ||
+    titleFromH1 ||
     ogTitle.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*-\s*Version:.*$/i, '').trim() ||
     slug;
 
-  const coverUrl =
+  const coverUrl = resolveLewdZoneUrl(
     $('meta[property="og:image:url"]').attr('content') ||
-    $('meta[property="og:image"]').attr('content') ||
-    $('.wp-post-image').first().attr('src') ||
-    '';
+      $('meta[property="og:image"]').attr('content') ||
+      $('img[alt*="game cover" i], [data-area="media"] img').first().attr('src') ||
+      ''
+  );
 
   const screenshots: string[] = [];
-  $('.gallery .gallery-item a[href], .lz-pick__gallery a[href]').each((_, a) => {
-    const href = $(a).attr('href') || '';
-    if (href && /\.(?:jpg|jpeg|png|webp|gif)(?:\?|$)/i.test(href) && !screenshots.includes(href)) {
-      screenshots.push(href);
-    }
+  $('#screenshots img').each((_, img) => {
+    const src = resolveLewdZoneUrl($(img).attr('src') || $(img).attr('data-src') || '');
+    if (src && !screenshots.includes(src)) screenshots.push(src);
   });
-
-  const ratingText =
-    cleanText($('.wp-postratings, .post-ratings, [id^="post-ratings-"]').first().text()) ||
-    cleanText($('.info-group').parent().text());
-  const votesM = ratingText.match(/([\d,]+)\s*votes/i) || html.match(/<strong>([\d,]+)<\/strong>\s*votes/i);
-  const avgM =
-    ratingText.match(/average:\s*([\d.]+)\s*out\s*of\s*5/i) ||
-    html.match(/average:\s*<strong>([\d.]+)<\/strong>\s*out\s*of\s*5/i);
-  const rating = {
-    votes: votesM ? parseInt(votesM[1].replace(/,/g, ''), 10) : 0,
-    average: avgM ? parseFloat(avgM[1]) : 0,
-  };
-
-  let developer = 'Unknown';
-  let developerUrl: string | undefined;
-  let releaseDate = '';
-  let gameSize = '';
-  let censorship = '';
-  let engine = '';
-  let version = '';
-  let state = '';
-  let views = '';
-
-  const $devP = $('.info-group p.dev').first();
-  if ($devP.length) {
-    const $devLink = $devP.find('a').first();
-    if ($devLink.length) {
-      developer = cleanText($devLink.text());
-      developerUrl = $devLink.attr('href') || undefined;
-    } else {
-      developer = cleanText($devP.find('strong').text()).replace(/^Developer:\s*/i, '');
-    }
-  }
-
-  $('.info-group p').each((_, p) => {
-    const txt = cleanText($(p).text());
-    if (/^Release Date:/i.test(txt)) releaseDate = txt.replace(/^Release Date:\s*/i, '');
-    else if (/^Game Size:/i.test(txt)) gameSize = txt.replace(/^Game Size:\s*/i, '');
-    else if (/^Censorship:/i.test(txt)) censorship = txt.replace(/^Censorship:\s*/i, '');
-    else if (/^Game Engine:/i.test(txt)) engine = txt.replace(/^Game Engine:\s*/i, '');
-    else if (/^Current Game Version:/i.test(txt)) {
-      const val = txt.replace(/^Current Game Version:\s*/i, '');
-      const stM = val.match(/\((Ongoing|Finished|Abandoned|Onhold|Demo)\)/i);
-      if (stM) {
-        state = stM[1];
-        version = val.replace(stM[0], '').trim();
-      } else {
-        version = val;
+  if (screenshots.length === 0) {
+    $('.gallery .gallery-item a[href]').each((_, a) => {
+      const href = resolveLewdZoneUrl($(a).attr('href') || '');
+      if (href && /\.(?:jpg|jpeg|png|webp|gif)(?:\?|$)/i.test(href) && !screenshots.includes(href)) {
+        screenshots.push(href);
       }
-    } else if (/Total Views:/i.test(txt)) {
-      views = txt.replace(/^Total Views:\s*/i, '');
-    }
-  });
-
-  if (!state) {
-    const stH = rawHeading.match(/\[(Ongoing|Finished|Abandoned|Onhold|Demo)\]/i);
-    if (stH) state = stH[1];
+    });
   }
 
+  // Rating
+  let ratingAvg = 0;
+  let ratingVotes = 0;
+  const $reviewLink = $('[data-area="head"] a[href="#reviews"]').first();
+  if ($reviewLink.length) {
+    const titleAttr = $reviewLink.attr('title') || '';
+    const m = titleAttr.match(/Rated\s+([\d.]+)\s+out\s+of\s+5\s+by\s+([\d,]+)/i);
+    if (m) {
+      ratingAvg = parseFloat(m[1]) || 0;
+      ratingVotes = parseInt(m[2].replace(/,/g, ''), 10) || 0;
+    } else {
+      const txt = cleanText($reviewLink.text());
+      const tm = txt.match(/([\d.]+)\s*\(([\d,]+)\)/);
+      if (tm) {
+        ratingAvg = parseFloat(tm[1]) || 0;
+        ratingVotes = parseInt(tm[2].replace(/,/g, ''), 10) || 0;
+      }
+    }
+  }
+  if (!ratingVotes && dlMap.has('rating')) {
+    const rm = (dlMap.get('rating') || '').match(/([\d.]+)\s*\/\s*5\s*\(([\d,]+)\)/);
+    if (rm) {
+      ratingAvg = parseFloat(rm[1]) || 0;
+      ratingVotes = parseInt(rm[2].replace(/,/g, ''), 10) || 0;
+    }
+  }
+
+  const $headDev = $('[data-area="head"] a[href*="/developer/"]').first();
+  const developer =
+    cleanText($headDev.text()) || dlMap.get('developer') || 'Unknown';
+  const developerUrl =
+    $('[data-area="head"] a[aria-label*="support the developer" i]').first().attr('href') ||
+    $('[data-area="head"] a[target="_blank"][rel*="noopener"]').first().attr('href') ||
+    undefined;
+
+  const releaseDate = dlMap.get('released') || '';
+  const gameSize = dlMap.get('size') || '';
+  const censorship = dlMap.get('censorship') || '';
+  const engine = dlMap.get('engine') || '';
+  const views = dlMap.get('views') || '';
+
+  let version = (dlMap.get('version') || '').replace(/^v\.?\s*/i, '');
+  let state = capitalizeState(dlMap.get('state') || '');
+
+  if (!version || !state) {
+    $('[data-area="head"] .lz-pill').each((_, pill) => {
+      const txt = cleanText($(pill).text());
+      if (/^Version:/i.test(txt) && !version) {
+        version = txt.replace(/^Version:\s*/i, '').replace(/^v\.?\s*/i, '');
+      } else if (/^(Ongoing|Finished|Completed|Abandoned|Onhold|On hold|Demo)$/i.test(txt) && !state) {
+        state = capitalizeState(txt);
+      }
+    });
+  }
+
+  // Tags
   const tags: TagItem[] = [];
   const seenTags = new Set<string>();
-  $('.taglist a[rel="tag"]').each((_, a) => {
-    const href = $(a).attr('href') || '';
-    const m = href.match(/\/game-genre\/([^/?#]+)\/?/i);
-    const label = cleanText($(a).text());
+  $('main a[href*="/game-genre/"]').each((_, a) => {
+    const $a = $(a);
+    const tHref = $a.attr('href') || '';
+    const m = tHref.match(/\/game-genre\/([^/?#]+)\/?/i);
+    const label = extractCleanTagLabel($a);
     if (m && label && !seenTags.has(m[1])) {
       seenTags.add(m[1]);
       tags.push({ slug: m[1], label });
     }
   });
 
+  // Synopsis, install notes, system requirements
   let synopsis = '';
-  let installNotes: string | undefined;
-  let systemRequirements: string | undefined;
+  const aboutParas: string[] = [];
+  $('#about .prose-game p').each((_, p) => {
+    const t = cleanText($(p).text());
+    if (t && !/consider supporting|report dead links/i.test(t)) aboutParas.push(t);
+  });
+  if (aboutParas.length > 0) synopsis = aboutParas.join('\n\n');
+  if (!synopsis) {
+    synopsis = cleanText($('#about .prose-game').text()) || $('meta[name="description"]').attr('content') || '';
+  }
 
-  $('.content-block').each((_, block) => {
-    const $b = $(block);
-    const heading = cleanText($b.find('h2, h3, h4').first().text());
-    if (/Game Informations?/i.test(heading)) {
-      const paras: string[] = [];
-      $b.find('p').each((__, p) => {
-        const t = cleanText($(p).text());
-        if (t && !/consider supporting|report dead links/i.test(t)) paras.push(t);
-      });
-      if (paras.length) synopsis = paras.join('\n\n');
-    } else if (/How to install/i.test(heading)) {
-      installNotes = cleanText($b.clone().find('h2,h3,h4').remove().end().text());
-    } else if (/System Requirements/i.test(heading)) {
-      systemRequirements = cleanText($b.clone().find('h2,h3,h4').remove().end().text());
+  let installNotes: string | undefined;
+  const $install = $('#install');
+  if ($install.length) {
+    const $installBody = $install.find('.prose-game').first();
+    const text = cleanText(($installBody.length ? $installBody : $install.clone().find('h2,h3,h4').remove().end()).text());
+    if (text) installNotes = text;
+  }
+
+  let systemRequirements: string | undefined;
+  $('h2, h3').each((_, h) => {
+    if (/System requirements/i.test($(h).text())) {
+      const $box = $(h).parent();
+      const text = cleanText($box.clone().find('h2,h3,h4').remove().end().text());
+      if (text) systemRequirements = text;
     }
   });
 
-  if (!synopsis) {
-    synopsis = $('meta[name="description"]').attr('content') || '';
+  // Changelog
+  let changelogHtml: string | undefined;
+  const $updatesCard = $('#updates .rounded-xl, #updates').first();
+  if ($updatesCard.length) {
+    const $clone = $updatesCard.clone();
+    $clone.find('h2').first().remove();
+    $clone.find('a[href="#changelog"]').remove();
+    changelogHtml = sanitizeChangelogHtml($clone);
   }
 
-  const $changelog = $('.content-block.Changelog').first();
-  let changelogHtml: string | undefined;
-  if ($changelog.length) {
-    const $clone = $changelog.clone();
-    $clone.find('h3, h2, script, style, ins, iframe, object, embed, form, input, meta, link').remove();
-    $clone.find('*').each((_, node) => {
-      const attribs = (node as any).attribs || {};
-      for (const attrName of Object.keys(attribs)) {
-        const lower = attrName.toLowerCase();
-        const val = String(attribs[attrName] || '').trim();
-        if (lower.startsWith('on') || lower === 'style' || lower === 'srcdoc') {
-          $(node).removeAttr(attrName);
-        } else if ((lower === 'href' || lower === 'src') && /^(?:javascript|vbscript|data):/i.test(val)) {
-          $(node).removeAttr(attrName);
-        }
+  // Mirrors from RSC (all platforms) + DOM fallback
+  let mirrors = parseMirrorsFromRsc(rsc);
+  if (mirrors.length === 0) {
+    mirrors = parseMirrorsFromDownloadsDom($);
+  }
+
+  // Locked community mirrors indicator when unauthenticated
+  let lockedMirrorsCount: number | undefined;
+  let lockedMirrorsSummary: string | undefined;
+  const $moreBtn = $('#downloads .lz-more').first();
+  if ($moreBtn.length) {
+    const moreText = cleanText($moreBtn.text());
+    const cm = moreText.match(/(\d+)\s+more\s+links?\s+on\s+other\s+hosts/i);
+    if (cm) lockedMirrorsCount = parseInt(cm[1], 10);
+    const spans = $moreBtn.find('span.block.truncate').first();
+    if (spans.length) lockedMirrorsSummary = cleanText(spans.text());
+  }
+
+  // Versions list
+  const versionsRaw = extractBalancedJson(rsc, '"versions":[') as GameVersionEntry[] | null;
+  const versions: GameVersionEntry[] = [];
+  if (Array.isArray(versionsRaw)) {
+    for (const v of versionsRaw) {
+      if (v?.label && v?.href) {
+        versions.push({
+          id: v.id,
+          label: cleanText(v.label),
+          date: cleanText(v.date || ''),
+          href: resolveLewdZoneUrl(v.href),
+          latest: Boolean(v.latest),
+        });
+      }
+    }
+  } else {
+    $('#downloads .lz-vers a.lz-ver').each((_, a) => {
+      const $a = $(a);
+      const href = resolveLewdZoneUrl($a.attr('href') || '');
+      const label = cleanText($a.find('.lz-ver__name').clone().find('.lz-badge').remove().end().text());
+      const date = cleanText($a.find('.lz-ver__date').text());
+      if (label && href) {
+        versions.push({ label, date, href, latest: $a.find('.lz-badge').length > 0 });
       }
     });
-    const cleaned = $clone.html()?.trim();
-    if (cleaned) changelogHtml = cleaned;
   }
 
-  const officialMirrors = parseDownloadPane($, '#server-tab-pane', 'official');
-  const communityMirrors = parseDownloadPane($, '#alt-tab-pane', 'community');
-  const mirrors: MirrorLink[] = [...officialMirrors, ...communityMirrors];
-
+  // Walkthroughs, guides, mods, saves, web play URLs
   const webPlayUrls: { label: string; url: string }[] = [];
   const extras: ExtraLink[] = [];
   const seenExtras = new Set<string>();
 
-  $('.download-tabs a[href], .content-block a[href]').each((_, a) => {
+  $('#walkthrough a[href], #about a[href], #install a[href], #downloads a[href]').each((_, a) => {
     const $a = $(a);
-    if ($a.hasClass('downloadLink')) return;
-    const href = ($a.attr('href') || '').trim();
-    if (!href || !href.startsWith('http')) return;
+    if ($a.hasClass('lz-dl') || $a.hasClass('lz-ver')) return;
+    const rawHref = ($a.attr('href') || '').trim();
+    if (!rawHref || !rawHref.startsWith('http')) return;
     if (
-      href.includes('lewdzone.com') ||
-      href.includes('discord.gg') ||
-      href.includes('patreon.com') ||
-      /how-to-whitelist|adblock/i.test(href)
+      rawHref.includes('lewdzone.com') ||
+      rawHref.includes('gamex.to') ||
+      rawHref.includes('discord.gg') ||
+      rawHref.includes('discord.com/invite') ||
+      rawHref.includes('patreon.com') ||
+      /how-to-whitelist|adblock/i.test(rawHref)
     ) {
       return;
     }
-    if (seenExtras.has(href)) return;
+    if (seenExtras.has(rawHref)) return;
 
     const text = cleanText($a.text());
     let hostname = '';
     try {
-      hostname = new URL(href).hostname.replace(/^www\./, '');
+      hostname = new URL(rawHref).hostname.replace(/^www\./, '');
     } catch {
       return;
     }
 
     if (/^online$/i.test(text) || /itch\.io|newgrounds\.com/i.test(hostname)) {
-      seenExtras.add(href);
-      webPlayUrls.push({ label: text || hostname, url: href });
+      seenExtras.add(rawHref);
+      webPlayUrls.push({ label: text || hostname, url: rawHref });
       return;
     }
 
-    const parentText = cleanText($a.closest('.content-block').find('h2,h3,h4').first().text());
-    if (/walkthrough|guide|save|mod|patch|cheat/i.test(`${parentText} ${text} ${href}`)) {
-      seenExtras.add(href);
-      const displayLabel = deriveExtraDisplayLabel($a, text, href, parentText, hostname);
-      const category = classifyExtraCategory(displayLabel, text, href, hostname, parentText);
+    const parentSection = $a.closest('details, section');
+    const parentHeading = cleanText(parentSection.find('summary, h2, h3, h4').first().text());
+    if (
+      parentSection.attr('id') === 'walkthrough' ||
+      /walkthrough|guide|save|mod|patch|cheat/i.test(`${parentHeading} ${text} ${rawHref}`)
+    ) {
+      seenExtras.add(rawHref);
+      const displayLabel = deriveExtraDisplayLabel($a, text, rawHref, parentHeading, hostname);
+      const category = classifyExtraCategory(displayLabel, text, rawHref, hostname, parentHeading);
       extras.push({
         label: displayLabel,
         host: hostname,
-        url: href,
+        url: rawHref,
         category,
       });
     }
   });
 
+  // Related games ("More from ..." and "Similar games")
   const relatedGames: GameSummary[] = [];
-  $('#related .item.games').each((_, el) => {
-    const g = parseCompactCard($, el);
-    if (g && g.slug !== slug) relatedGames.push(g);
+  const seenRelated = new Set<string>([slug]);
+  $('h2').each((_, h) => {
+    const heading = cleanText($(h).text());
+    if (!/Similar games|More from/i.test(heading)) return;
+    $(h)
+      .parent()
+      .find('ul li a[href*="/game/"]')
+      .each((__, a) => {
+        const $a = $(a);
+        const href = $a.attr('href') || '';
+        const relSlug = slugFromUrl(href);
+        if (!relSlug || seenRelated.has(relSlug)) return;
+        seenRelated.add(relSlug);
+        const cover = resolveLewdZoneUrl($a.find('img').first().attr('src') || '');
+        const relTitle =
+          cleanText($a.find('p').first().text()) ||
+          cleanText($a.find('span.font-medium').first().text()) ||
+          relSlug;
+        const relState = capitalizeState($a.find('.gst').first().attr('title') || '');
+        const relVer = cleanText($a.find('.gst span').last().text()).replace(/^v\.?\s*/i, '');
+        relatedGames.push({
+          slug: relSlug,
+          url: resolveLewdZoneUrl(href),
+          title: relTitle,
+          version: relVer,
+          developer: '',
+          excerpt: '',
+          coverUrl: cover,
+          previewImages: cover ? [cover] : [],
+          imageCount: cover ? 1 : 0,
+          state: relState,
+          engine: '',
+          platforms: [],
+          tags: [],
+        });
+      });
   });
 
-  const reportBrokenUrl = $('a[href*="forum.lewdzone.com/new-topic"]').first().attr('href') || undefined;
+  const requestUpdateUrl = resolveLewdZoneUrl(
+    $('a[href*="/requests/new/"]').first().attr('href') || undefined
+  ) || undefined;
+  const reportBrokenUrl =
+    resolveLewdZoneUrl($('a[href*="/forum/new/"]').first().attr('href') || undefined) ||
+    requestUpdateUrl;
 
   return {
     postId,
@@ -792,17 +1268,24 @@ export function parseGameDetailHtml(html: string, slug: string, url: string): Ga
     version,
     state,
     views,
-    rating,
+    rating: {
+      average: ratingAvg,
+      votes: ratingVotes,
+    },
     tags,
     synopsis,
     installNotes,
     systemRequirements,
     changelogHtml,
     mirrors,
+    lockedMirrorsCount,
+    lockedMirrorsSummary,
+    versions: versions.length > 0 ? versions : undefined,
     extras,
     webPlayUrls,
     relatedGames,
     reportBrokenUrl,
+    requestUpdateUrl,
   };
 }
 
@@ -811,13 +1294,27 @@ export function parseCatalogTagsHtml(html: string): TagItem[] {
   const seen = new Set<string>();
   const tags: TagItem[] = [];
 
-  $('input[name="tags[]"]').each((_, input) => {
-    const slug = ($(input).attr('value') || '').trim();
+  $('a[href*="/game-genre/"]').each((_, a) => {
+    const $a = $(a);
+    const href = $a.attr('href') || '';
+    const m = href.match(/\/game-genre\/([^/?#]+)\/?/i);
+    if (!m) return;
+    const slug = m[1].trim();
     if (!slug || seen.has(slug)) return;
-    const label = cleanText($(input).parent().text()) || slug;
+    const label = extractCleanTagLabel($a) || slug;
     seen.add(slug);
     tags.push({ slug, label });
   });
+
+  if (tags.length === 0) {
+    $('input[name="tags[]"]').each((_, input) => {
+      const slug = ($(input).attr('value') || '').trim();
+      if (!slug || seen.has(slug)) return;
+      const label = cleanText($(input).parent().text()) || slug;
+      seen.add(slug);
+      tags.push({ slug, label });
+    });
+  }
 
   tags.sort((a, b) => a.label.localeCompare(b.label));
   return tags;

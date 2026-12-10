@@ -37,7 +37,7 @@ export const PrivacyLockOverlay: React.FC<PrivacyLockOverlayProps> = ({ onUnlock
         <div className={styles.iconBox}>
           <Lock size={24} />
         </div>
-        <h2>LewdZone Launcher Locked</h2>
+        <h2>LZ Launcher Locked</h2>
         <p>Enter your Privacy PIN to unlock your storefront and library.</p>
         <form className={styles.form} onSubmit={onSubmit}>
           <input

@@ -49,9 +49,9 @@ export const TitleBar: React.FC = () => {
   return (
     <header className={`${styles.titlebar} ${isMac ? styles.macInset : ''} ${isAndroid ? styles.mobileBar : ''}`}>
       <div className={styles.left}>
-        <button className={styles.brand} onClick={() => navigate('discover')} title="LewdZone Launcher Home">
-          <img src="./icons/icon-64x64.png" alt="LewdZone" className={styles.brandIcon} />
-          <span>LEWDZONE</span>
+        <button className={styles.brand} onClick={() => navigate('discover')} title="LZ Launcher Home">
+          <img src="./icons/icon-64x64.png" alt="LZ Launcher" className={styles.brandIcon} />
+          <span>LZ LAUNCHER</span>
         </button>
         <button
           className={styles.navBtn}

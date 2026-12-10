@@ -1,5 +1,5 @@
 {
-  "name": "lewdzone-launcher",
+  "name": "lz-launcher",
   "version": "0.3.0",
   "description": "Clean desktop storefront, download manager, and game library launcher for LewdZone",
   "homepage": "https://lewdzone-launcher.helix-origin.club/",
@@ -67,10 +67,10 @@
     "wait-on": "^8.0.3"
   },
   "build": {
-    "appId": "com.helixorigin.lewdzone-launcher",
-    "productName": "LewdZone Launcher",
+    "appId": "com.helixorigin.lz-launcher",
+    "productName": "LZ Launcher",
     "copyright": "Copyright © 2026 HELIX Origin",
-    "artifactName": "LewdZone-Launcher-${version}-${os}-${arch}.${ext}",
+    "artifactName": "LZ-Launcher-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "release"
     },
@@ -131,7 +131,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "LewdZone Launcher",
+      "shortcutName": "LZ Launcher",
       "menuCategory": "HELIX Origin",
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true,
@@ -143,10 +143,10 @@
       "installerHeader": "build/installer/header.bmp",
       "license": "LICENSE",
       "include": "build/installer/installer.nsh",
-      "artifactName": "LewdZone-Launcher-${version}-win-${arch}-setup.${ext}"
+      "artifactName": "LZ-Launcher-${version}-win-${arch}-setup.${ext}"
     },
     "portable": {
-      "artifactName": "LewdZone-Launcher-${version}-win-${arch}-portable.${ext}"
+      "artifactName": "LZ-Launcher-${version}-win-${arch}-portable.${ext}"
     },
     "dmg": {
       "background": "build/installer/dmg-background.png",
@@ -193,8 +193,8 @@
       "synopsis": "Clean desktop storefront, multi-host download manager, and game library launcher for LewdZone",
       "desktop": {
         "entry": {
-          "Name": "LewdZone Launcher",
-          "StartupWMClass": "lewdzone-launcher",
+          "Name": "LZ Launcher",
+          "StartupWMClass": "lz-launcher",
           "Terminal": "false",
           "Categories": "Game;Utility;"
         }

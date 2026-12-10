@@ -1,8 +1,8 @@
 <p align="center">
-  <img src=".github/branding/banners/readme-banner-1280x320.png" alt="LewdZone Launcher Banner" width="100%" />
+  <img src=".github/branding/banners/readme-banner-1280x320.png" alt="LZ Launcher Banner" width="100%" />
 </p>
 
-# LewdZone Launcher
+# LZ Launcher
 
 <p>
   <a href="https://github.com/HELIX-Origin-Dev/lewdzone-launcher/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lewdzone-launcher/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>

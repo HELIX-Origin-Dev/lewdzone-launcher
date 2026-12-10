@@ -25,8 +25,10 @@ const DEFAULT_COLLECTIONS: LibraryCollection[] = [
   { id: 'completed', name: 'Completed', color: '#a855f7', createdAt: 3 },
 ];
 
-const APP_FOLDER_NAME = 'LewdZone Launcher';
-const LINUX_FOLDER_NAME = 'lewdzone-launcher';
+const APP_FOLDER_NAME = 'LZ Launcher';
+const LINUX_FOLDER_NAME = 'lz-launcher';
+const LEGACY_APP_FOLDER_NAME = 'LewdZone Launcher';
+const LEGACY_LINUX_FOLDER_NAME = 'lewdzone-launcher';
 
 const listeners = new Set<(games: LibraryGame[]) => void>();
 const collectionListeners = new Set<(collections: LibraryCollection[]) => void>();
@@ -223,7 +225,19 @@ export function initStore(): Promise<void> {
     let migrated = false;
 
     try {
-      const raw = await fsp.readFile(storeFilePath(), 'utf8');
+      let raw: string | null = null;
+      try {
+        raw = await fsp.readFile(storeFilePath(), 'utf8');
+      } catch {
+        // One-time seamless fallback if migrating from legacy LewdZone Launcher config directory
+        const legacyConfig =
+          process.platform === 'linux'
+            ? path.join(path.dirname(getStandardAppDirs().configDir), LEGACY_LINUX_FOLDER_NAME, 'lewdzone-store.json')
+            : path.join(path.dirname(getStandardAppDirs().configDir), LEGACY_APP_FOLDER_NAME, 'lewdzone-store.json');
+        raw = await fsp.readFile(legacyConfig, 'utf8').catch(() => null);
+        if (raw) migrated = true;
+      }
+      if (!raw) throw new Error('No persisted store yet');
       const parsed = JSON.parse(raw) as Partial<StoreState>;
       const mergedSettings: AppSettings = {
         ...defaults,

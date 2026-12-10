@@ -5,6 +5,7 @@ import type {
   CatalogQuery,
   DownloadTask,
   GameDetail,
+  LewdZoneAuthState,
   LibraryCollection,
   LibraryGame,
   MirrorLink,
@@ -51,6 +52,7 @@ interface LauncherContextValue {
   hostOS: HostOS;
   preferredMirrorPlatform: MirrorPlatform;
   adblockStats: AdBlockStats;
+  authState: LewdZoneAuthState;
   discordUrl: string;
   syncDiscordUrl: (url?: string) => void;
   locked: boolean;
@@ -63,6 +65,10 @@ interface LauncherContextValue {
 
   // Actions
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  loginWithCredentials: (email: string, password: string) => Promise<LewdZoneAuthState>;
+  openAuthWindow: () => Promise<LewdZoneAuthState>;
+  logoutAccount: () => Promise<void>;
+  refreshAuth: () => Promise<LewdZoneAuthState>;
   smartInstall: (game: GameDetail, platform?: MirrorPlatform, variant?: string) => Promise<void>;
   installMirror: (game: GameDetail, mirror: MirrorLink) => Promise<void>;
   installSplitGroup: (game: GameDetail, mirrors: MirrorLink[]) => Promise<void>;
@@ -104,6 +110,7 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [hostOS, setHostOS] = useState<HostOS>('win32');
   const [adblockStats, setAdblockStats] = useState<AdBlockStats>(DEFAULT_ADBLOCK);
+  const [authState, setAuthState] = useState<LewdZoneAuthState>({ isAuthenticated: false, user: null });
   const [discordUrl, setDiscordUrl] = useState<string>(LEWDZONE_DISCORD_URL);
   const [locked, setLocked] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -133,8 +140,9 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       window.lz.adblock.getStats(),
       window.lz.system.getHostOS(),
       window.lz.privacy.hasPin(),
+      window.lz.auth.getState(),
     ])
-      .then(([lib, cols, run, dls, set, adb, os, hasPin]) => {
+      .then(([lib, cols, run, dls, set, adb, os, hasPin, auth]) => {
         if (!mounted) return;
         setLibrary(lib);
         setCollections(cols);
@@ -144,6 +152,7 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setAdblockStats(adb);
         setHostOS(os);
         setLocked(hasPin);
+        setAuthState(auth);
         document.documentElement.dataset.accent = set.accentPreset || 'crimson';
         setCatalogQuery((prev) => ({
           ...prev,
@@ -170,6 +179,7 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const unsubRun = window.lz.library.onRunningChange(setRunningGames);
     const unsubDl = window.lz.downloads.onUpdate(setDownloads);
     const unsubAd = window.lz.adblock.onUpdate(setAdblockStats);
+    const unsubAuth = window.lz.auth.onStateChange(setAuthState);
     const unsubBoss = window.lz.privacy.onBossKey(() => {
       window.lz.settings.get().then((s) => {
         if (mounted) setSettings(s);
@@ -186,6 +196,7 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       unsubRun();
       unsubDl();
       unsubAd();
+      unsubAuth();
       unsubBoss();
       unsubLock();
     };
@@ -316,6 +327,39 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [notify]);
 
+  const refreshAuth = useCallback(async () => {
+    const next = await window.lz.auth.refresh();
+    setAuthState(next);
+    return next;
+  }, []);
+
+  const loginWithCredentials = useCallback(
+    async (email: string, password: string) => {
+      const next = await window.lz.auth.loginWithCredentials(email, password);
+      setAuthState(next);
+      if (next.isAuthenticated) {
+        notify(`Signed in as ${next.user?.name || 'LewdZone Member'}`, 'success');
+      }
+      return next;
+    },
+    [notify]
+  );
+
+  const openAuthWindow = useCallback(async () => {
+    const next = await window.lz.auth.openAuthWindow();
+    setAuthState(next);
+    if (next.isAuthenticated) {
+      notify(`Signed in as ${next.user?.name || 'LewdZone Member'}`, 'success');
+    }
+    return next;
+  }, [notify]);
+
+  const logoutAccount = useCallback(async () => {
+    const next = await window.lz.auth.logout();
+    setAuthState(next);
+    notify('Signed out of LewdZone', 'info');
+  }, [notify]);
+
   const activeDownloadsCount = useMemo(
     () =>
       downloads.filter(
@@ -350,6 +394,7 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     hostOS,
     preferredMirrorPlatform,
     adblockStats,
+    authState,
     discordUrl,
     syncDiscordUrl,
     locked,
@@ -359,6 +404,10 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     notify,
     dismissToast,
     updateSettings,
+    loginWithCredentials,
+    openAuthWindow,
+    logoutAccount,
+    refreshAuth,
     smartInstall,
     installMirror,
     installSplitGroup,

@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Globe,
   Heart,
+  Lock,
   Play,
   RefreshCw,
   Server,
@@ -33,6 +34,8 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
     runningSlugs,
     downloads,
     settings,
+    authState,
+    openAuthWindow,
     preferredMirrorPlatform,
     navigate,
     catalogQuery,
@@ -52,16 +55,26 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [targetPlatform, setTargetPlatform] = useState<MirrorPlatform>(preferredMirrorPlatform);
   const [installingExtraUrl, setInstallingExtraUrl] = useState<string | null>(null);
+  const [remoteFav, setRemoteFav] = useState<boolean>(false);
+  const [selectedVer, setSelectedVer] = useState<string | undefined>(undefined);
 
-  const load = async (force = false) => {
+  const load = async (force = false, ver?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const detail = await window.lz.store.getGameDetail(slug, force);
+      const detail = await window.lz.store.getGameDetail(slug, force, ver);
       setGame(detail);
       const plats = [...new Set(detail.mirrors.filter((m) => m.tier !== 'dead').map((m) => m.platform))];
       if (plats.length > 0) {
         setTargetPlatform(plats.includes(preferredMirrorPlatform) ? preferredMirrorPlatform : plats[0]);
+      }
+      if (detail.postId > 0 && authState.isAuthenticated) {
+        window.lz.auth
+          .getGameStates([detail.postId])
+          .then((st) => setRemoteFav(Boolean(st.favorites[detail.postId])))
+          .catch(() => undefined);
+      } else {
+        setRemoteFav(false);
       }
     } catch (err: any) {
       setError(err?.message || 'Failed to load game details.');
@@ -71,8 +84,9 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
   };
 
   useEffect(() => {
-    void load(false);
-  }, [slug]);
+    setSelectedVer(undefined);
+    void load(false, undefined);
+  }, [slug, authState.isAuthenticated]);
 
   if (loading) {
     return (
@@ -229,6 +243,43 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
               </>
             ) : null}
 
+            {game.postId > 0 && (
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={async () => {
+                  if (!authState.isAuthenticated) {
+                    await openAuthWindow();
+                    return;
+                  }
+                  try {
+                    const res = await window.lz.auth.toggleFavorite(game.postId);
+                    setRemoteFav(res.isFavorited);
+                    notify(
+                      res.isFavorited ? 'Saved to LewdZone favorites' : 'Removed from LewdZone favorites',
+                      'success'
+                    );
+                  } catch (err: any) {
+                    notify(err?.message || 'Failed to update LewdZone favorite', 'danger');
+                  }
+                }}
+                title={
+                  authState.isAuthenticated
+                    ? remoteFav
+                      ? 'Remove from LewdZone Profile Favorites'
+                      : 'Add to LewdZone Profile Favorites'
+                    : 'Sign in to save to LewdZone Favorites'
+                }
+              >
+                <Heart
+                  size={15}
+                  fill={remoteFav ? 'var(--lz-accent)' : 'none'}
+                  color={remoteFav ? 'var(--lz-accent)' : 'currentColor'}
+                />
+                <span>{remoteFav ? 'Favorited' : 'LZ Favorite'}</span>
+              </Button>
+            )}
+
             {game.webPlayUrls.length > 0 && (
               <Button
                 variant={hasDownloadMirrors ? 'secondary' : 'primary'}
@@ -246,6 +297,70 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
 
       <div className={styles.layout}>
         <div className={styles.mainCol}>
+          {!authState.isAuthenticated && Boolean(game.lockedMirrorsCount) && (
+            <section
+              className={styles.panel}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Lock size={16} color="var(--lz-accent)" />
+                <div>
+                  <strong>{game.lockedMirrorsCount} community mirrors locked</strong>
+                  {game.lockedMirrorsSummary && (
+                    <div style={{ fontSize: 12, opacity: 0.78 }}>{game.lockedMirrorsSummary}</div>
+                  )}
+                </div>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={async () => {
+                  const res = await openAuthWindow();
+                  if (res.isAuthenticated) void load(true, selectedVer);
+                }}
+              >
+                Sign In to Unlock
+              </Button>
+            </section>
+          )}
+
+          {game.versions && game.versions.length > 1 && (
+            <section className={styles.panel}>
+              <h2>Available Versions ({game.versions.length})</h2>
+              <div className={styles.tagsWrap}>
+                {game.versions.map((v) => {
+                  const cleanVer = v.label.replace(/^v\.?\s*/i, '');
+                  const isActive = v.latest ? !selectedVer : selectedVer === cleanVer;
+                  return (
+                    <button
+                      key={`${v.label}-${v.href}`}
+                      className={styles.tagChip}
+                      style={
+                        isActive
+                          ? { borderColor: 'var(--lz-accent)', color: '#fff', fontWeight: 700 }
+                          : undefined
+                      }
+                      onClick={() => {
+                        const nextVer = v.latest ? undefined : cleanVer;
+                        setSelectedVer(nextVer);
+                        void load(false, nextVer);
+                      }}
+                    >
+                      {v.label}
+                      {v.date ? ` · ${v.date}` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {game.screenshots.length > 0 && (
             <section className={styles.panel}>
               <h2>Screenshots ({game.screenshots.length})</h2>

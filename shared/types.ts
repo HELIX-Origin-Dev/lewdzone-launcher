@@ -11,7 +11,13 @@ export type EngineFilter =
   | 'Godot'
   | 'Other';
 export type StateFilter = 'All' | 'Finished' | 'Ongoing' | 'Abandoned' | 'Onhold' | 'Demo';
-export type SortOption = 'Last Update' | 'Popularity' | 'New to Old' | 'Old to New' | 'Rating';
+export type SortOption =
+  | 'Last Update'
+  | 'Popularity'
+  | 'New to Old'
+  | 'Old to New'
+  | 'Rating'
+  | 'Trending';
 
 export type MirrorPlatform = 'windows' | 'mac' | 'linux' | 'android' | 'cg' | 'web' | 'other';
 export type ResolverTier = 'native' | 'interactive' | 'dead';
@@ -22,6 +28,7 @@ export interface TagItem {
 }
 
 export interface GameSummary {
+  postId?: number;
   slug: string;
   url: string;
   title: string;
@@ -35,6 +42,7 @@ export interface GameSummary {
   engine: string;
   platforms: string[];
   tags: TagItem[];
+  rating?: number;
   updatedAt?: string;
   releasedAt?: string;
   views?: string;
@@ -63,6 +71,9 @@ export interface HomeData {
   popular: GameSummary[];
   recentlyUpdated: GameSummary[];
   newGames: GameSummary[];
+  trending?: GameSummary[];
+  topRated?: GameSummary[];
+  completed?: GameSummary[];
   discordUrl?: string;
 }
 
@@ -88,6 +99,14 @@ export interface ExtraLink {
   host: string;
   url: string;
   category: 'walkthrough' | 'guide' | 'save' | 'mod' | 'web' | 'other';
+}
+
+export interface GameVersionEntry {
+  id?: number;
+  label: string;
+  date: string;
+  href: string;
+  latest?: boolean;
 }
 
 export interface GameDetail {
@@ -118,10 +137,14 @@ export interface GameDetail {
   systemRequirements?: string;
   changelogHtml?: string;
   mirrors: MirrorLink[];
+  lockedMirrorsCount?: number;
+  lockedMirrorsSummary?: string;
+  versions?: GameVersionEntry[];
   extras: ExtraLink[];
   webPlayUrls: { label: string; url: string }[];
   relatedGames: GameSummary[];
   reportBrokenUrl?: string;
+  requestUpdateUrl?: string;
 }
 
 export type DownloadStage =
@@ -278,7 +301,25 @@ export interface RunningGameState {
   startedAt: number;
 }
 
-export interface LewdZoneAPI {
+export interface LewdZoneUserProfile {
+  id: string;
+  name: string;
+  email?: string;
+  image?: string;
+  profileUrl: string;
+}
+
+export interface LewdZoneAuthState {
+  isAuthenticated: boolean;
+  user: LewdZoneUserProfile | null;
+}
+
+export interface LewdZoneGameUserState {
+  favorites: Record<number, boolean>;
+  shelves: Record<number, string>;
+}
+
+export interface LZLauncherAPI {
   // Window controls
   window: {
     minimize: () => Promise<void>;
@@ -295,9 +336,21 @@ export interface LewdZoneAPI {
   store: {
     getHome: (forceRefresh?: boolean) => Promise<HomeData>;
     getCatalog: (query: CatalogQuery) => Promise<CatalogResult>;
-    getGameDetail: (slug: string, forceRefresh?: boolean) => Promise<GameDetail>;
+    getGameDetail: (slug: string, forceRefresh?: boolean, version?: string) => Promise<GameDetail>;
     getTags: (forceRefresh?: boolean) => Promise<TagItem[]>;
     clearCache: () => Promise<void>;
+  };
+  // LewdZone Per-User Profile & Auth
+  auth: {
+    getState: () => Promise<LewdZoneAuthState>;
+    refresh: () => Promise<LewdZoneAuthState>;
+    loginWithCredentials: (email: string, password: string) => Promise<LewdZoneAuthState>;
+    openAuthWindow: () => Promise<LewdZoneAuthState>;
+    logout: () => Promise<LewdZoneAuthState>;
+    getGameStates: (gameIds: number[]) => Promise<LewdZoneGameUserState>;
+    toggleFavorite: (gameId: number) => Promise<{ ok: boolean; isFavorited: boolean }>;
+    getProfileCollection: (kind: 'favorites' | 'library') => Promise<GameSummary[]>;
+    onStateChange: (cb: (state: LewdZoneAuthState) => void) => () => void;
   };
   // Downloads
   downloads: {
@@ -386,8 +439,10 @@ export interface LewdZoneAPI {
   };
 }
 
+export type LewdZoneAPI = LZLauncherAPI;
+
 declare global {
   interface Window {
-    lz: LewdZoneAPI;
+    lz: LZLauncherAPI;
   }
 }

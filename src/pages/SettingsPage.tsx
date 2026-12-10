@@ -8,6 +8,8 @@ import {
   FolderCog,
   KeyRound,
   Lock,
+  LogIn,
+  LogOut,
   MessageSquare,
   Palette,
   RotateCcw,
@@ -15,6 +17,7 @@ import {
   ShieldCheck,
   Sliders,
   Trash2,
+  UserCheck,
 } from 'lucide-react';
 import type { AccentPreset, HostVaultSummary, PlatformFilter } from '@shared/types';
 import { DEFAULT_MIRROR_PRIORITY, getHostMeta } from '@shared/hosts';
@@ -73,11 +76,25 @@ const ACCENT_PRESETS: { id: AccentPreset; label: string; color: string }[] = [
 ];
 
 export const SettingsPage: React.FC = () => {
-  const { settings, updateSettings, adblockStats, catalogTags, refreshCatalogTags, notify } =
-    useLauncher();
+  const {
+    settings,
+    updateSettings,
+    adblockStats,
+    authState,
+    loginWithCredentials,
+    openAuthWindow,
+    logoutAccount,
+    refreshAuth,
+    catalogTags,
+    refreshCatalogTags,
+    notify,
+  } = useLauncher();
   const [vault, setVault] = useState<HostVaultSummary | null>(null);
   const [vaultDrafts, setVaultDrafts] = useState<Partial<Record<VaultKey, string>>>({});
   const [pinDraft, setPinDraft] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
 
   useEffect(() => {
     window.lz.vault
@@ -106,8 +123,148 @@ export const SettingsPage: React.FC = () => {
     <div className={styles.page}>
       <div className={styles.header}>
         <h1>Settings</h1>
-        <p>Configure game storage, Smart Install mirror ranking, AdShield, and default content filters.</p>
+        <p>Configure your LewdZone profile, game storage, Smart Install mirror ranking, AdShield, and default content filters.</p>
       </div>
+
+      <section className={styles.card}>
+        <h2>
+          <UserCheck size={16} /> LewdZone Account &amp; Profile
+        </h2>
+
+        {authState.isAuthenticated && authState.user ? (
+          <>
+            <div className={styles.row}>
+              <div className={styles.rowInfo}>
+                <strong style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {authState.user.name}
+                  <Badge tone="success">Signed In</Badge>
+                </strong>
+                <span>
+                  {authState.user.email
+                    ? `${authState.user.email} — All community host mirrors (Pixeldrain, Gofile, MEGA, Buzzheavier, etc.) and favorite syncing are unlocked.`
+                    : 'Community host mirrors and remote favorite syncing are unlocked.'}
+                </span>
+              </div>
+              <div className={styles.communityActions}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void window.lz.window.openExternal(authState.user!.profileUrl)}
+                >
+                  <ExternalLink size={13} /> Open Web Profile
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    setAuthBusy(true);
+                    try {
+                      await refreshAuth();
+                      notify('Refreshed LewdZone session', 'success');
+                    } finally {
+                      setAuthBusy(false);
+                    }
+                  }}
+                >
+                  <RotateCcw size={13} /> Refresh
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    setAuthBusy(true);
+                    try {
+                      await logoutAccount();
+                    } finally {
+                      setAuthBusy(false);
+                    }
+                  }}
+                >
+                  <LogOut size={13} /> Sign Out
+                </Button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className={styles.row}>
+              <div className={styles.rowInfo}>
+                <strong>Sign In to LewdZone</strong>
+                <span>
+                  Unlock community download hosts (Pixeldrain, Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes) and sync your LewdZone favorites. Uses a clean Chrome user-agent for Google Sign-In compatibility.
+                </span>
+              </div>
+              <div className={styles.communityActions}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    setAuthBusy(true);
+                    try {
+                      await openAuthWindow();
+                    } catch (err: any) {
+                      notify(err?.message || 'Sign-in window cancelled', 'warning');
+                    } finally {
+                      setAuthBusy(false);
+                    }
+                  }}
+                >
+                  <LogIn size={13} /> Sign In with Browser / Google
+                </Button>
+              </div>
+            </div>
+
+            <form
+              className={styles.row}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!loginIdentifier.trim() || !loginPassword) return;
+                setAuthBusy(true);
+                try {
+                  await loginWithCredentials(loginIdentifier, loginPassword);
+                  setLoginPassword('');
+                } catch (err: any) {
+                  notify(err?.message || 'Sign-in failed', 'danger');
+                } finally {
+                  setAuthBusy(false);
+                }
+              }}
+            >
+              <div className={styles.rowInfo}>
+                <strong>Direct Email / Username Sign-In</strong>
+                <span>Sign in directly with your LewdZone credentials, or use Browser Sign-In above for Google accounts.</span>
+              </div>
+              <div className={styles.vaultInputRow}>
+                <input
+                  type="text"
+                  placeholder="Email or username"
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  disabled={authBusy}
+                />
+                <input
+                  type="password"
+                  placeholder="Password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  disabled={authBusy}
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  size="sm"
+                  disabled={authBusy || !loginIdentifier.trim() || !loginPassword}
+                >
+                  Sign In
+                </Button>
+              </div>
+            </form>
+          </>
+        )}
+      </section>
 
       <section className={styles.card}>
         <h2>
@@ -577,7 +734,7 @@ export const SettingsPage: React.FC = () => {
 
         <div className={styles.row}>
           <div className={styles.rowInfo}>
-            <strong>LewdZone Launcher Support</strong>
+            <strong>LZ Launcher Support</strong>
             <span>
               Report launcher bugs, download errors, or feature requests directly to the HELIX Origin maintainers.
             </span>

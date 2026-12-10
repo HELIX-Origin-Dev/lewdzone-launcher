@@ -25,6 +25,7 @@ import {
   parseCatalogTagsHtml,
   parseGameDetailHtml,
   parseHomeFeaturedHtml,
+  parseHomeRailsHtml,
   parseSiteDiscordUrl,
 } from '@shared/lewdzoneParser';
 import { CURATED_TAGS } from '@shared/tags';
@@ -217,13 +218,19 @@ export function installCapacitorBridge(): void {
     return result;
   };
 
-  const getGameDetail = async (slug: string, forceRefresh = false): Promise<GameDetail> => {
-    const key = `game:${slug}`;
+  const getGameDetail = async (
+    slug: string,
+    forceRefresh = false,
+    version?: string
+  ): Promise<GameDetail> => {
+    const verKey = (version || '').trim();
+    const key = `game:${slug}:${verKey || 'latest'}`;
     if (!forceRefresh) {
       const hit = getCached<GameDetail>(key);
       if (hit) return hit;
     }
-    const url = `${LEWDZONE_BASE_URL}/game/${encodeURIComponent(slug)}/`;
+    const baseUrl = `${LEWDZONE_BASE_URL}/game/${encodeURIComponent(slug)}/`;
+    const url = verKey ? `${baseUrl}?ver=${encodeURIComponent(verKey)}` : baseUrl;
     const html = await fetchHtml(url);
     const detail = parseGameDetailHtml(html, slug, url);
     setCached(key, detail, 10 * 60 * 1000);
@@ -468,17 +475,25 @@ export function installCapacitorBridge(): void {
           const hit = getCached<HomeData>('home');
           if (hit) return hit;
         }
-        const [homeHtml, popCatalog, recentCatalog, newCatalog] = await Promise.all([
-          fetchHtml(`${LEWDZONE_BASE_URL}/`),
-          getCatalog({ sort: 'Popularity', page: 1 }),
-          getCatalog({ sort: 'Last Update', page: 1 }),
-          getCatalog({ sort: 'New to Old', page: 1 }),
+        const homeHtml = await fetchHtml(`${LEWDZONE_BASE_URL}/`);
+        const rails = parseHomeRailsHtml(homeHtml);
+        const [popCatalog, recentCatalog, newCatalog] = await Promise.all([
+          rails.popular.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Popularity', page: 1 }),
+          rails.recentlyUpdated.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Last Update', page: 1 }),
+          rails.newGames.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'New to Old', page: 1 }),
         ]);
+        const popular = (rails.popular.length >= 6 ? rails.popular : popCatalog?.games || []).slice(0, 12);
+        const recentlyUpdated = (
+          rails.recentlyUpdated.length >= 6 ? rails.recentlyUpdated : recentCatalog?.games || []
+        ).slice(0, 12);
+        const newGames = (rails.newGames.length >= 6 ? rails.newGames : newCatalog?.games || []).slice(0, 12);
         const data: HomeData = {
-          featured: parseHomeFeaturedHtml(homeHtml, popCatalog.games),
-          popular: popCatalog.games.slice(0, 12),
-          recentlyUpdated: recentCatalog.games.slice(0, 12),
-          newGames: newCatalog.games.slice(0, 12),
+          featured: parseHomeFeaturedHtml(homeHtml, popular),
+          popular,
+          recentlyUpdated,
+          newGames,
+          topRated: rails.topRated.slice(0, 12),
+          completed: rails.completed.slice(0, 12),
           discordUrl: parseSiteDiscordUrl(homeHtml),
         };
         setCached('home', data, 5 * 60 * 1000);
@@ -494,7 +509,7 @@ export function installCapacitorBridge(): void {
           }
         }
         try {
-          const html = await fetchHtml(`${LEWDZONE_BASE_URL}/games/`);
+          const html = await fetchHtml(`${LEWDZONE_BASE_URL}/game-genres/`);
           const tags = parseCatalogTagsHtml(html);
           if (tags.length > 0) {
             writeJson(STORAGE_KEYS.tags, { fetchedAt: Date.now(), tags });
@@ -508,6 +523,21 @@ export function installCapacitorBridge(): void {
       clearCache: async () => {
         memCache.clear();
       },
+    },
+    auth: {
+      getState: async () => ({ isAuthenticated: false, user: null }),
+      refresh: async () => ({ isAuthenticated: false, user: null }),
+      loginWithCredentials: async () => {
+        throw new Error('LewdZone profile sign-in is currently supported on Desktop.');
+      },
+      openAuthWindow: async () => ({ isAuthenticated: false, user: null }),
+      logout: async () => ({ isAuthenticated: false, user: null }),
+      getGameStates: async () => ({ favorites: {}, shelves: {} }),
+      toggleFavorite: async () => {
+        throw new Error('Sign in on Desktop to sync LewdZone favorites.');
+      },
+      getProfileCollection: async () => [],
+      onStateChange: () => () => undefined,
     },
     downloads: {
       list: async () => [...downloads],

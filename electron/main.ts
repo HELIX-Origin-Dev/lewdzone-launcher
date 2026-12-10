@@ -31,6 +31,19 @@ import {
   getHomeData,
 } from './services/lewdzoneClient';
 import {
+  fetchProfileCollection,
+  fetchRemoteGameStates,
+  getAuthState,
+  loginWithCredentials,
+  logoutLewdZone,
+  onAuthStateChanged,
+  openAuthWindow,
+  refreshAuthState,
+  setAuthServiceContext,
+  toggleRemoteFavorite,
+} from './services/authService';
+import { USER_AGENT } from './services/httpUtils';
+import {
   attachAdBlockerToSession,
   getAdBlockStats,
   hardenWindowAgainstAds,
@@ -113,9 +126,10 @@ import {
 let mainWindow: BrowserWindow | null = null;
 let appTray: Tray | null = null;
 let isQuitting = false;
-app.setName('LewdZone Launcher');
+app.setName('LZ Launcher');
+app.userAgentFallback = USER_AGENT;
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.helixorigin.lewdzone-launcher');
+  app.setAppUserModelId('com.helixorigin.lz-launcher');
 }
 installGlobalWebContentsSecurity(app);
 const isDev =
@@ -177,7 +191,7 @@ async function setupSystemTray(): Promise<void> {
   try {
     const img = nativeImage.createFromPath(iconPath);
     appTray = new Tray(process.platform === 'darwin' ? img.resize({ width: 18, height: 18 }) : img);
-    appTray.setToolTip('LewdZone Launcher');
+    appTray.setToolTip('LZ Launcher');
 
     const rebuildMenu = () => {
       const s = getSettings();
@@ -185,7 +199,7 @@ async function setupSystemTray(): Promise<void> {
         (d) => d.stage !== 'completed' && d.stage !== 'failed' && d.stage !== 'cancelled' && d.stage !== 'paused'
       ).length;
       const menu = Menu.buildFromTemplate([
-        { label: 'Show LewdZone Launcher', click: () => showMainWindow() },
+        { label: 'Show LZ Launcher', click: () => showMainWindow() },
         {
           label: activeCount > 0 ? `Active Downloads (${activeCount})` : 'Downloads',
           click: () => showMainWindow(),
@@ -212,7 +226,7 @@ async function setupSystemTray(): Promise<void> {
         },
         { type: 'separator' },
         {
-          label: 'Quit LewdZone Launcher',
+          label: 'Quit LZ Launcher',
           click: () => {
             isQuitting = true;
             app.quit();
@@ -234,11 +248,13 @@ async function setupSystemTray(): Promise<void> {
 }
 
 async function createMainWindow(): Promise<void> {
+  session.defaultSession.setUserAgent(USER_AGENT);
   hardenSessionPermissions(session.defaultSession);
   attachAdBlockerToSession(session.defaultSession);
 
   const isMac = process.platform === 'darwin';
   const iconPath = await resolveAppIconPath();
+  setAuthServiceContext({ iconPath, onSessionChanged: () => clearStoreCache() });
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 880,
@@ -361,13 +377,27 @@ function registerIpcHandlers(): void {
   // Storefront
   ipcMain.handle('store:getHome', (_e, forceRefresh?: boolean) => getHomeData(Boolean(forceRefresh)));
   ipcMain.handle('store:getCatalog', (_e, query: CatalogQuery) => getCatalog(query || {}));
-  ipcMain.handle('store:getGameDetail', (_e, slug: string, forceRefresh?: boolean) =>
-    getGameDetail(slug, Boolean(forceRefresh))
+  ipcMain.handle('store:getGameDetail', (_e, slug: string, forceRefresh?: boolean, version?: string) =>
+    getGameDetail(slug, Boolean(forceRefresh), version)
   );
   ipcMain.handle('store:getTags', (_e, forceRefresh?: boolean) =>
     getDynamicCatalogTags(Boolean(forceRefresh))
   );
   ipcMain.handle('store:clearCache', () => clearStoreCache());
+
+  // LewdZone Per-User Profile & Auth
+  ipcMain.handle('auth:getState', () => getAuthState());
+  ipcMain.handle('auth:refresh', () => refreshAuthState());
+  ipcMain.handle('auth:loginWithCredentials', (_e, email: string, password: string) =>
+    loginWithCredentials(email, password)
+  );
+  ipcMain.handle('auth:openAuthWindow', () => openAuthWindow(mainWindow));
+  ipcMain.handle('auth:logout', () => logoutLewdZone());
+  ipcMain.handle('auth:getGameStates', (_e, gameIds: number[]) => fetchRemoteGameStates(gameIds || []));
+  ipcMain.handle('auth:toggleFavorite', (_e, gameId: number) => toggleRemoteFavorite(gameId));
+  ipcMain.handle('auth:getProfileCollection', (_e, kind: 'favorites' | 'library') =>
+    fetchProfileCollection(kind)
+  );
 
   // Downloads
   ipcMain.handle('downloads:list', async () => {
@@ -603,13 +633,15 @@ app.whenReady().then(async () => {
   onCollectionsChanged((cols) => broadcast('library:collections', cols));
   onRunningGamesChanged((running) => broadcast('library:running', running));
   onAdBlockStats((stats) => broadcast('adblock:updated', stats));
+  onAuthStateChanged((state) => broadcast('auth:updated', state));
 
   // Hydrate persisted store, encrypted vault, and queue in background while UI initializes in-memory immediately
-  void initStore().then(() =>
-    initDownloadManager().then(() => {
+  void initStore().then(() => {
+    void refreshAuthState();
+    return initDownloadManager().then(() => {
       broadcast('downloads:updated', listDownloadTasks());
-    })
-  );
+    });
+  });
   void initCredentialsVault();
 
   await createMainWindow();

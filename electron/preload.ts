@@ -5,9 +5,10 @@ import type {
   CatalogQuery,
   DownloadTask,
   GameDetail,
-  LewdZoneAPI,
+  LewdZoneAuthState,
   LibraryCollection,
   LibraryGame,
+  LZLauncherAPI,
   MirrorLink,
   MirrorPlatform,
   RunningGameState,
@@ -19,7 +20,7 @@ function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
-const api: LewdZoneAPI = {
+const api: LZLauncherAPI = {
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     maximizeToggle: () => ipcRenderer.invoke('window:maximizeToggle'),
@@ -34,10 +35,23 @@ const api: LewdZoneAPI = {
   store: {
     getHome: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getHome', forceRefresh),
     getCatalog: (query: CatalogQuery) => ipcRenderer.invoke('store:getCatalog', query),
-    getGameDetail: (slug: string, forceRefresh?: boolean) =>
-      ipcRenderer.invoke('store:getGameDetail', slug, forceRefresh),
+    getGameDetail: (slug: string, forceRefresh?: boolean, version?: string) =>
+      ipcRenderer.invoke('store:getGameDetail', slug, forceRefresh, version),
     getTags: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getTags', forceRefresh),
     clearCache: () => ipcRenderer.invoke('store:clearCache'),
+  },
+  auth: {
+    getState: () => ipcRenderer.invoke('auth:getState'),
+    refresh: () => ipcRenderer.invoke('auth:refresh'),
+    loginWithCredentials: (email: string, password: string) =>
+      ipcRenderer.invoke('auth:loginWithCredentials', email, password),
+    openAuthWindow: () => ipcRenderer.invoke('auth:openAuthWindow'),
+    logout: () => ipcRenderer.invoke('auth:logout'),
+    getGameStates: (gameIds: number[]) => ipcRenderer.invoke('auth:getGameStates', gameIds),
+    toggleFavorite: (gameId: number) => ipcRenderer.invoke('auth:toggleFavorite', gameId),
+    getProfileCollection: (kind: 'favorites' | 'library') =>
+      ipcRenderer.invoke('auth:getProfileCollection', kind),
+    onStateChange: (cb: (state: LewdZoneAuthState) => void) => subscribe('auth:updated', cb),
   },
   downloads: {
     list: () => ipcRenderer.invoke('downloads:list'),

@@ -64,7 +64,7 @@ try {
   $mutedBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(156, 163, 175))
   $roseBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(251, 113, 133))
 
-  $g.DrawString('LEWDZONE', $titleFont, $whiteBrush, (New-Object System.Drawing.RectangleF(8, 160, 148, 24)), $sf)
+  $g.DrawString('LZ', $titleFont, $whiteBrush, (New-Object System.Drawing.RectangleF(8, 160, 148, 24)), $sf)
   $g.DrawString('LAUNCHER', $tagFont, $roseBrush, (New-Object System.Drawing.RectangleF(8, 182, 148, 18)), $sf)
   $nl = [Environment]::NewLine
   $g.DrawString("Clean Storefront" + $nl + "Multi-Host Downloads" + $nl + "Game Library", $subFont, $mutedBrush, (New-Object System.Drawing.RectangleF(10, 214, 144, 58)), $sf)
@@ -107,8 +107,8 @@ try {
 
   $dmgTitleFont = New-Object System.Drawing.Font('Segoe UI', 15, [System.Drawing.FontStyle]::Bold)
   $dmgSubFont = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Regular)
-  $gd.DrawString('LewdZone Launcher', $dmgTitleFont, $whiteBrush, (New-Object System.Drawing.RectangleF(0, 34, 540, 30)), $sf)
-  $gd.DrawString('Drag LewdZone Launcher into Applications to install', $dmgSubFont, $mutedBrush, (New-Object System.Drawing.RectangleF(0, 66, 540, 24)), $sf)
+  $gd.DrawString('LZ Launcher', $dmgTitleFont, $whiteBrush, (New-Object System.Drawing.RectangleF(0, 34, 540, 30)), $sf)
+  $gd.DrawString('Drag LZ Launcher into Applications to install', $dmgSubFont, $mutedBrush, (New-Object System.Drawing.RectangleF(0, 66, 540, 24)), $sf)
 
   # Subtle arrow cue between app icon (x=145) and Applications (x=395) at y=190
   $arrowPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(210, 244, 63, 94), 3)
