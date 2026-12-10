@@ -1,6 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import type { CatalogQuery, CatalogResult, GameDetail, HomeData, TagItem } from '../../shared/types';
+import type {
+  CatalogQuery,
+  CatalogResult,
+  GameCommentItem,
+  GameDetail,
+  GameStatsSummary,
+  HomeData,
+  QuickSearchItem,
+  TagItem,
+} from '../../shared/types';
 import { CURATED_TAGS } from '../../shared/tags';
 import {
   buildCatalogUrl,
@@ -13,6 +22,7 @@ import {
   parseHomeRailsHtml,
   parsePlatformsPayload,
   parseSiteDiscordUrl,
+  resolveLewdZoneUrl,
 } from '../../shared/lewdzoneParser';
 import { USER_AGENT } from './httpUtils';
 import { getStandardAppDirs } from './store';
@@ -35,6 +45,9 @@ class TtlCache {
   }
   set<T>(key: string, data: T, ttlMs: number): void {
     this.map.set(key, { data, expiresAt: Date.now() + ttlMs });
+  }
+  delete(key: string): void {
+    this.map.delete(key);
   }
   clear(): void {
     this.map.clear();
@@ -171,6 +184,152 @@ export async function getGameDetail(
 
 export function clearStoreCache(): void {
   cache.clear();
+}
+
+export function clearGameCommentsCache(gameId: number): void {
+  cache.delete(`comments:${gameId}`);
+}
+
+export async function searchQuick(query: string): Promise<QuickSearchItem[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const cacheKey = `qsearch:${q.toLowerCase()}`;
+  const hit = cache.get<QuickSearchItem[]>(cacheKey);
+  if (hit) return hit;
+
+  const res = await performFetch(
+    `${LEWDZONE_BASE_URL}/api/search?q=${encodeURIComponent(q)}`,
+    'application/json'
+  );
+  if (!res.ok) return [];
+  const json = (await res.json()) as {
+    games?: Array<{
+      id?: number;
+      title?: string;
+      slug?: string;
+      cover?: string;
+      coverThumb?: string;
+      engine?: string;
+      developer?: string;
+    }>;
+  };
+  const items: QuickSearchItem[] = (json.games || [])
+    .filter((g) => g?.slug && g?.title)
+    .slice(0, 10)
+    .map((g) => ({
+      id: Number(g.id || 0),
+      title: String(g.title),
+      slug: String(g.slug),
+      coverUrl: resolveLewdZoneUrl(g.coverThumb || g.cover || ''),
+      engine: String(g.engine || ''),
+      developer: String(g.developer || ''),
+    }));
+  cache.set(cacheKey, items, 2 * 60 * 1000);
+  return items;
+}
+
+export async function getVersionNotes(slug: string, versionId: number): Promise<string> {
+  if (!slug || !versionId) return '';
+  const cacheKey = `vnotes:${slug}:${versionId}`;
+  const hit = cache.get<string>(cacheKey);
+  if (hit !== null) return hit;
+
+  const res = await performFetch(
+    `${LEWDZONE_BASE_URL}/api/lz/version-notes?slug=${encodeURIComponent(slug)}&id=${encodeURIComponent(String(versionId))}`,
+    'application/json'
+  );
+  if (!res.ok) return '';
+  const json = (await res.json()) as { html?: string };
+  const rawHtml = String(json?.html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/on[a-z]+\s*=\s*(['"]).*?\1/gi, '');
+  cache.set(cacheKey, rawHtml, 10 * 60 * 1000);
+  return rawHtml;
+}
+
+export async function getGameStats(slug: string): Promise<GameStatsSummary | null> {
+  if (!slug) return null;
+  const cacheKey = `gstats:${slug}`;
+  const hit = cache.get<GameStatsSummary>(cacheKey);
+  if (hit) return hit;
+
+  try {
+    const res = await performFetch(
+      `${LEWDZONE_BASE_URL}/api/lz/game-stats?slug=${encodeURIComponent(slug)}`,
+      'application/json'
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      game?: {
+        ratingAvg?: number;
+        ratingCount?: number;
+        viewCount?: number;
+        versions?: number;
+      };
+      stats?: {
+        downloads?: {
+          total?: number;
+          last30?: number;
+        };
+      };
+    };
+    const summary: GameStatsSummary = {
+      ratingAvg: Number(json?.game?.ratingAvg || 0),
+      ratingCount: Number(json?.game?.ratingCount || 0),
+      viewCount: Number(json?.game?.viewCount || 0),
+      versionsCount: Number(json?.game?.versions || 0),
+      downloadsTotal: Number(json?.stats?.downloads?.total || 0),
+      downloadsLast30: Number(json?.stats?.downloads?.last30 || 0),
+    };
+    cache.set(cacheKey, summary, 5 * 60 * 1000);
+    return summary;
+  } catch {
+    return null;
+  }
+}
+
+export async function getGameComments(
+  gameId: number
+): Promise<{ comments: GameCommentItem[]; totalCount: number }> {
+  if (!gameId || gameId <= 0) return { comments: [], totalCount: 0 };
+  const cacheKey = `comments:${gameId}`;
+  const hit = cache.get<{ comments: GameCommentItem[]; totalCount: number }>(cacheKey);
+  if (hit) return hit;
+
+  try {
+    const res = await performFetch(
+      `${LEWDZONE_BASE_URL}/api/comments?gameId=${encodeURIComponent(String(gameId))}&limit=12`,
+      'application/json'
+    );
+    if (!res.ok) return { comments: [], totalCount: 0 };
+    const json = (await res.json()) as {
+      comments?: Array<{
+        id?: number;
+        body?: string;
+        score?: number;
+        pinned?: boolean;
+        createdAt?: string;
+        moreReplies?: number;
+        replies?: unknown[];
+        user?: { username?: string; displayName?: string | null };
+      }>;
+      totalCount?: number;
+    };
+    const comments: GameCommentItem[] = (json.comments || []).map((c) => ({
+      id: Number(c.id || 0),
+      body: String(c.body || ''),
+      score: Number(c.score || 0),
+      username: String(c.user?.displayName || c.user?.username || 'Member'),
+      createdAt: String(c.createdAt || ''),
+      pinned: Boolean(c.pinned),
+      repliesCount: Number(c.moreReplies || 0) + (Array.isArray(c.replies) ? c.replies.length : 0),
+    }));
+    const result = { comments, totalCount: Number(json.totalCount ?? comments.length) };
+    cache.set(cacheKey, result, 3 * 60 * 1000);
+    return result;
+  } catch {
+    return { comments: [], totalCount: 0 };
+  }
 }
 
 const TAGS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;

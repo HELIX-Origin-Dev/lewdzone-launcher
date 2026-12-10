@@ -1,0 +1,314 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Bell,
+  CheckCheck,
+  Clock,
+  ExternalLink,
+  Heart,
+  Library,
+  List,
+  LogOut,
+  RefreshCw,
+  UserCheck,
+} from 'lucide-react';
+import type { GameSummary, LewdZoneNotification, ProfileListItem } from '@shared/types';
+import { useLauncher } from '@/context/LauncherContext';
+import { GameCard } from '@/components/GameCard';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import styles from './ProfilePage.module.scss';
+
+type ProfileTab = 'favorites' | 'library' | 'history' | 'lists' | 'notifications';
+
+export const ProfilePage: React.FC = () => {
+  const {
+    authState,
+    loginWithCredentials,
+    logoutAccount,
+    refreshAuth,
+    notify,
+  } = useLauncher();
+
+  const [tab, setTab] = useState<ProfileTab>('favorites');
+  const [games, setGames] = useState<GameSummary[]>([]);
+  const [profileLists, setProfileLists] = useState<ProfileListItem[]>([]);
+  const [notifications, setNotifications] = useState<LewdZoneNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [identifierInput, setIdentifierInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+
+  const loadTab = useCallback(
+    async (activeTab: ProfileTab) => {
+      if (!authState.isAuthenticated) return;
+      setLoading(true);
+      try {
+        if (activeTab === 'notifications') {
+          const res = await window.lz.auth.getNotifications(30);
+          setNotifications(res.notifications);
+          setUnreadCount(res.unreadCount);
+        } else if (activeTab === 'lists') {
+          setProfileLists(await window.lz.auth.getProfileLists());
+        } else {
+          const items = await window.lz.auth.getProfileCollection(activeTab);
+          setGames(items);
+        }
+      } catch (err: any) {
+        notify(err?.message || 'Failed to load LewdZone profile data', 'danger');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [authState.isAuthenticated, notify]
+  );
+
+  useEffect(() => {
+    void loadTab(tab);
+  }, [tab, loadTab]);
+
+  if (!authState.isAuthenticated || !authState.user) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.signInBox}>
+          <h2>LewdZone Profile &amp; Cloud Sync</h2>
+          <p>
+            Sign in with your LewdZone account to unlock all community download mirrors (Pixeldrain,
+            Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), view your synced Favorites, Remote
+            Library, Play History, and LewdZone notifications.
+          </p>
+
+          <form
+            className={styles.formRow}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!identifierInput.trim() || !passwordInput) return;
+              setAuthBusy(true);
+              try {
+                await loginWithCredentials(identifierInput, passwordInput);
+                setPasswordInput('');
+              } catch (err: any) {
+                notify(err?.message || 'Sign-in failed', 'danger');
+              } finally {
+                setAuthBusy(false);
+              }
+            }}
+          >
+            <input
+              type="text"
+              placeholder="Username or email"
+              value={identifierInput}
+              onChange={(e) => setIdentifierInput(e.target.value)}
+              disabled={authBusy}
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+              disabled={authBusy}
+            />
+            <Button
+              type="submit"
+              variant="secondary"
+              size="md"
+              disabled={authBusy || !identifierInput.trim() || !passwordInput}
+            >
+              Sign In
+            </Button>
+          </form>
+
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.page}>
+      <section className={styles.header}>
+        <div className={styles.identity}>
+          <div className={styles.avatar}>
+            {authState.user.image ? (
+              <img src={authState.user.image} alt={authState.user.name} />
+            ) : (
+              authState.user.name.slice(0, 1).toUpperCase()
+            )}
+          </div>
+          <div className={styles.identityMeta}>
+            <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {authState.user.name}
+              <Badge tone="success">
+                <UserCheck size={11} /> Connected
+              </Badge>
+            </h1>
+            <span>
+              {authState.user.email || 'Community mirrors & profile sync unlocked'}
+            </span>
+          </div>
+        </div>
+
+        <div className={styles.actions}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void window.lz.window.openExternal(authState.user!.profileUrl)}
+          >
+            <ExternalLink size={13} /> Open Web Profile
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              void refreshAuth();
+              void loadTab(tab);
+            }}
+          >
+            <RefreshCw size={13} /> Refresh
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => void logoutAccount()}>
+            <LogOut size={13} /> Sign Out
+          </Button>
+        </div>
+      </section>
+
+      <div className={styles.tabs}>
+        <button
+          className={`${styles.tabBtn} ${tab === 'favorites' ? styles.tabActive : ''}`}
+          onClick={() => setTab('favorites')}
+        >
+          <Heart size={14} /> Favorites
+        </button>
+        <button
+          className={`${styles.tabBtn} ${tab === 'library' ? styles.tabActive : ''}`}
+          onClick={() => setTab('library')}
+        >
+          <Library size={14} /> Remote Library
+        </button>
+        <button
+          className={`${styles.tabBtn} ${tab === 'history' ? styles.tabActive : ''}`}
+          onClick={() => setTab('history')}
+        >
+          <Clock size={14} /> History
+        </button>
+        <button
+          className={`${styles.tabBtn} ${tab === 'lists' ? styles.tabActive : ''}`}
+          onClick={() => setTab('lists')}
+        >
+          <List size={14} /> Lists
+        </button>
+        <button
+          className={`${styles.tabBtn} ${tab === 'notifications' ? styles.tabActive : ''}`}
+          onClick={() => setTab('notifications')}
+        >
+          <Bell size={14} /> Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
+        </button>
+      </div>
+
+      {loading ? (
+        <EmptyState
+          icon={<RefreshCw size={20} />}
+          title="Loading profile data..."
+          description="Syncing your LewdZone profile items."
+        />
+      ) : tab === 'notifications' ? (
+        notifications.length === 0 ? (
+          <EmptyState
+            icon={<Bell size={22} />}
+            title="No notifications"
+            description="Game updates, forum replies, and developer alerts appear here."
+          />
+        ) : (
+          <div className={styles.notifList}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  await window.lz.auth.markNotificationsRead();
+                  setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+                  setUnreadCount(0);
+                  notify('Marked all notifications as read', 'success');
+                }}
+              >
+                <CheckCheck size={13} /> Mark All Read
+              </Button>
+            </div>
+            {notifications.map((n) => (
+              <div
+                key={n.id}
+                className={`${styles.notifRow} ${!n.isRead ? styles.notifUnread : ''}`}
+              >
+                <div className={styles.notifBody}>
+                  <strong>{n.title || 'LewdZone Notification'}</strong>
+                  {n.message && <span>{n.message}</span>}
+                </div>
+                {n.url && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      void window.lz.window.openExternal(
+                        n.url!.startsWith('http') ? n.url! : `https://lewdzone.com${n.url}`
+                      )
+                    }
+                  >
+                    <ExternalLink size={13} /> View
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )
+      ) : tab === 'lists' ? (
+        profileLists.length === 0 ? (
+          <EmptyState
+            icon={<List size={22} />}
+            title="No lists yet"
+            description="Lists you create on LewdZone will appear here."
+          />
+        ) : (
+          <div className={styles.listGrid}>
+            {profileLists.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={styles.listCard}
+                onClick={() => void window.lz.window.openExternal(item.url)}
+              >
+                {item.coverUrl ? (
+                  <img className={styles.listCover} src={item.coverUrl} alt="" loading="lazy" />
+                ) : (
+                  <div className={styles.listCoverPlaceholder}>
+                    <List size={24} />
+                  </div>
+                )}
+                <span className={styles.listDetails}>
+                  <strong>{item.title}</strong>
+                  {item.description && <span>{item.description}</span>}
+                  <span className={styles.listStats}>
+                    {item.gameCount !== undefined ? `${item.gameCount} games` : ''}
+                    {item.viewCount !== undefined ? ` · ${item.viewCount.toLocaleString()} views` : ''}
+                    {item.isAutomatic ? ' · Auto-updated' : ''}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )
+      ) : games.length === 0 ? (
+        <EmptyState
+          icon={<Heart size={22} />}
+          title={`No items in ${tab}`}
+          description="Games you favorite or track on LewdZone will appear here."
+        />
+      ) : (
+        <div className={styles.grid}>
+          {games.map((g) => (
+            <GameCard key={g.slug} game={g} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

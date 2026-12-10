@@ -319,6 +319,60 @@ export interface LewdZoneGameUserState {
   shelves: Record<number, string>;
 }
 
+export interface QuickSearchItem {
+  id: number;
+  title: string;
+  slug: string;
+  coverUrl: string;
+  engine: string;
+  developer: string;
+}
+
+export interface LewdZoneNotification {
+  id: number;
+  title?: string;
+  message?: string;
+  url?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface ProfileListItem {
+  id: string;
+  title: string;
+  description?: string;
+  url: string;
+  coverUrl?: string;
+  gameCount?: number;
+  viewCount?: number;
+  isAutomatic: boolean;
+}
+
+export interface GameCommentItem {
+  id: number;
+  body: string;
+  score: number;
+  username: string;
+  createdAt: string;
+  pinned?: boolean;
+  repliesCount: number;
+}
+
+export interface GameCommentSubmission {
+  held: boolean;
+  message?: string;
+  commentId?: number;
+}
+
+export interface GameStatsSummary {
+  ratingAvg: number;
+  ratingCount: number;
+  viewCount: number;
+  versionsCount: number;
+  downloadsTotal: number;
+  downloadsLast30: number;
+}
+
 export interface LZLauncherAPI {
   // Window controls
   window: {
@@ -338,18 +392,32 @@ export interface LZLauncherAPI {
     getCatalog: (query: CatalogQuery) => Promise<CatalogResult>;
     getGameDetail: (slug: string, forceRefresh?: boolean, version?: string) => Promise<GameDetail>;
     getTags: (forceRefresh?: boolean) => Promise<TagItem[]>;
+    searchQuick: (q: string) => Promise<QuickSearchItem[]>;
+    getVersionNotes: (slug: string, versionId: number) => Promise<string>;
+    getGameStats: (slug: string) => Promise<GameStatsSummary | null>;
+    getGameComments: (gameId: number) => Promise<{ comments: GameCommentItem[]; totalCount: number }>;
     clearCache: () => Promise<void>;
   };
   // LewdZone Per-User Profile & Auth
   auth: {
     getState: () => Promise<LewdZoneAuthState>;
     refresh: () => Promise<LewdZoneAuthState>;
-    loginWithCredentials: (email: string, password: string) => Promise<LewdZoneAuthState>;
-    openAuthWindow: () => Promise<LewdZoneAuthState>;
+    loginWithCredentials: (usernameOrEmail: string, password: string) => Promise<LewdZoneAuthState>;
     logout: () => Promise<LewdZoneAuthState>;
     getGameStates: (gameIds: number[]) => Promise<LewdZoneGameUserState>;
     toggleFavorite: (gameId: number) => Promise<{ ok: boolean; isFavorited: boolean }>;
-    getProfileCollection: (kind: 'favorites' | 'library') => Promise<GameSummary[]>;
+    getProfileCollection: (kind: 'favorites' | 'library' | 'history') => Promise<GameSummary[]>;
+    getProfileLists: () => Promise<ProfileListItem[]>;
+    submitGameComment: (gameId: number, body: string) => Promise<GameCommentSubmission>;
+    getNotifications: (limit?: number) => Promise<{ notifications: LewdZoneNotification[]; unreadCount: number }>;
+    markNotificationsRead: () => Promise<void>;
+    reportBrokenLink: (payload: {
+      versionId: number;
+      platform: string;
+      reason: string;
+      host?: string;
+      details?: string;
+    }) => Promise<{ ok: boolean; message: string }>;
     onStateChange: (cb: (state: LewdZoneAuthState) => void) => () => void;
   };
   // Downloads

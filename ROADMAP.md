@@ -56,21 +56,21 @@ This document tracks the planned milestones and feature evolution for **LZ Launc
 - [x] **Re-research LewdZone Next.js Migration (`2026-12-10`)**: Updated `research/` specifications for `lewdzone.com`'s Next.js App Router DOM (`article.gc` cards, `self.__next_f` RSC payloads, `/api/lz/more-hosts`, Auth.js `/api/auth/*`, `/api/search`, `/game-genres/`)
 - [x] **Rename App to LZ Launcher**: Updated branding, Electron `productName` / `appId` / `artifactName`, NSIS/DMG titles, UI headers, and Android `app_name` (with automatic fallback migration from legacy `LewdZone Launcher` storage)
 - [x] **Storefront & Mirror Parser Recovery**: Updated `shared/lewdzoneParser.ts` and `lewdzoneClient.ts` / `capacitorBridge.ts` to extract `slides`, homepage rails, `article.gc` catalog cards, `Trending` sort, multi-platform RSC `platforms` download trees, and historical version selection (`?ver=`)
-- [x] **Per-User Profile Authentication & Community Mirror Unlock**: Added `electron/services/authService.ts` (`persist:lz` partition with clean generic Chrome User-Agent for Google OAuth compatibility), direct credentials login, Safe Browser Sign-In window, `/api/lz/more-hosts` unlocking for community mirrors (Pixeldrain, Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), and remote favorites toggle (`/api/favorites/toggle`, `/api/user/game-state`)
-- [ ] **Remote Profile Views & Shelf Sync UI**: Dedicated launcher views/tabs for synced **Profile Favorites**, **Remote Library Shelves** (`/profile/library`, `/profile/lists`), **Play History** (`/profile/history`), and **Notifications** (`/api/notifications`)
-- [ ] **Fast JSON Search Autocomplete**: Wire `GET /api/search?q=...` into the titlebar search input for instant live typeahead results
-- [ ] **Regenerate Branded Installer / Social / Icon Assets**: Refresh `LZ Launcher` artwork (`sidebar.bmp`, `dmg-background.png`, social cards, docs pages) and validate Android Capacitor sync
+- [x] **Per-User Profile Authentication & Community Mirror Unlock**: Added `electron/services/authService.ts` with username/password login, persisted LewdZone session state, `/api/lz/more-hosts` unlocking for community mirrors (Pixeldrain, Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), and remote favorites toggle (`/api/favorites/toggle`, `/api/user/game-state`). Social OAuth sign-in is not supported in the launcher.
+- [x] **Remote Profile Views & Shelf Sync UI**: Dedicated Profile view with synced **Favorites** (`/profile/favorites`), **Remote Library** (`/profile/library`), **Lists** (`/profile/lists`), **Play History** (`/profile/history`), and **Notifications** (`/api/notifications`, Mark All Read)
+- [x] **Fast JSON Search Autocomplete**: Wired `GET /api/search?q=...` into the TitleBar search input for instant live typeahead results
+- [x] **Regenerate Branded Installer & Social Assets**: Refreshed `LZ Launcher` artwork (`sidebar.bmp`, `dmg-background.png`, `.github/social-preview.png`, `docs/index.md`)
 
 ---
 
-## Milestone 6 — LewdZone Community & Ecosystem Features *(Planned)*
+## Milestone 6 — LewdZone Community & Ecosystem Features *(In Progress)*
 
 Based on the expanded Next.js feature set discovered on `lewdzone.com`:
 
 - [ ] **Per-Game Forums & Discussions**: Surface game forum threads & help topics (`/forum/games/`, `/forum/game/{slug}/discussions/`, `/forum/game/{slug}/help/`) and thread following (`/api/forum/games/{id}/follow`) inside Game Detail
-- [ ] **Reviews, Comments & Star Rating Submission**: Display and submit user reviews/comments (`/api/games/{id}/reviews`, `/api/comments`) when signed in
-- [ ] **Historical Version Changelog Viewer**: Fetch per-version patch notes dynamically via `/api/lz/version-notes?slug={slug}&id={versionId}`
-- [ ] **Live Download & Popularity Charts**: Surface monthly/daily view & download trends from `/api/lz/game-stats?slug={slug}`
-- [ ] **In-App Broken Link Reporting & Update Requests**: Submit `/api/link-reports` directly from failed mirror attempts and browse/vote on `/requests/` (`/api/requests`, `/api/requests/{id}/vote`)
+- [x] **Community Comments & Posting**: Display game comments and submit authenticated comments (`/api/comments`), with moderation-held and username-required states handled in Game Detail; review/star rating submission remains planned
+- [x] **Historical Version Changelog Viewer**: Dynamically fetches per-version patch notes via `/api/lz/version-notes?slug={slug}&id={versionId}` when switching versions
+- [x] **Live Download & Popularity Stats**: Surfaces 30-day download counts via `/api/lz/game-stats?slug={slug}`
+- [x] **In-App Broken Link Reporting**: Submits `/api/link-reports` directly from Game Detail when signed in (plus forum fallback); browse/vote on `/requests/` (`/api/requests`, `/api/requests/{id}/vote`) planned next
 - [ ] **Community Discovery Feeds**: Browse **Developers** (`/developers/`), **Member Lists** (`/lists/`), **Blog** (`/blog/`), **A–Z Index** (`/a-z-games/`), and **Leaderboard / Points** (`/leaderboard/`, `/api/points/me`)
 - [ ] **Cloud Saves Inspection**: View/sync profile cloud saves (`/profile/saves`) alongside local save-backup snapshots

@@ -8,6 +8,7 @@ import type {
   GameVersionEntry,
   MirrorLink,
   MirrorPlatform,
+  ProfileListItem,
   TagItem,
 } from './types';
 import { getHostMeta } from './hosts';
@@ -520,6 +521,46 @@ export function parseProfileCollectionHtml(html: string): GameSummary[] {
   }
 
   return games;
+}
+
+export function parseProfileListsHtml(html: string): ProfileListItem[] {
+  const $ = cheerio.load(html);
+  const lists: ProfileListItem[] = [];
+  const seen = new Set<string>();
+
+  $('main a[href^="/list/"], main a[href^="/lists/"]').each((_, el) => {
+    const $link = $(el);
+    const href = $link.attr('href') || '';
+    const match = href.match(/^\/lists?\/([^/?#]+)\/?/i);
+    const $heading = $link.find('h2, h3, h4').first();
+    const title = cleanText($heading.text());
+    if (!match || !title || seen.has(match[1])) return;
+
+    const text = cleanText($link.text());
+    const count = (unit: 'games?' | 'views?'): number | undefined => {
+      const value = text.match(new RegExp(`([\\d,.]+)\\s*(k|m)?\\s+${unit}`, 'i'));
+      if (!value) return undefined;
+      const amount = Number.parseFloat(value[1].replace(/,/g, ''));
+      if (!Number.isFinite(amount)) return undefined;
+      const multiplier = value[2]?.toLowerCase() === 'm' ? 1_000_000 : value[2] ? 1_000 : 1;
+      return Math.round(amount * multiplier);
+    };
+    const cover = $link.find('img').first().attr('src') || '';
+
+    seen.add(match[1]);
+    lists.push({
+      id: match[1],
+      title,
+      description: cleanText($link.find('p').first().text()) || undefined,
+      url: resolveLewdZoneUrl(href),
+      coverUrl: resolveLewdZoneUrl(cover) || undefined,
+      gameCount: count('games?'),
+      viewCount: count('views?'),
+      isAutomatic: /\bauto\b/i.test(text),
+    });
+  });
+
+  return lists;
 }
 
 function normalizePlatform(raw: string): MirrorPlatform {

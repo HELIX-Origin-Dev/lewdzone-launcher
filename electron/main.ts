@@ -24,22 +24,31 @@ import { slugifyTitle } from '../shared/format';
 import { detectHostOS, getExecutablePickerFilters, hostOSToMirrorPlatform } from '../shared/platform';
 import { installApkViaAdb, listAdbDevices } from './services/androidBridge';
 import {
+  clearGameCommentsCache,
   clearStoreCache,
   getCatalog,
   getDynamicCatalogTags,
+  getGameComments,
   getGameDetail,
+  getGameStats,
   getHomeData,
+  getVersionNotes,
+  searchQuick,
 } from './services/lewdzoneClient';
 import {
+  fetchNotifications,
   fetchProfileCollection,
+  fetchProfileLists,
   fetchRemoteGameStates,
   getAuthState,
   loginWithCredentials,
   logoutLewdZone,
+  markNotificationsRead,
   onAuthStateChanged,
-  openAuthWindow,
   refreshAuthState,
   setAuthServiceContext,
+  submitGameComment,
+  submitBrokenLinkReport,
   toggleRemoteFavorite,
 } from './services/authService';
 import { USER_AGENT } from './services/httpUtils';
@@ -254,7 +263,7 @@ async function createMainWindow(): Promise<void> {
 
   const isMac = process.platform === 'darwin';
   const iconPath = await resolveAppIconPath();
-  setAuthServiceContext({ iconPath, onSessionChanged: () => clearStoreCache() });
+  setAuthServiceContext({ onSessionChanged: () => clearStoreCache() });
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 880,
@@ -383,20 +392,46 @@ function registerIpcHandlers(): void {
   ipcMain.handle('store:getTags', (_e, forceRefresh?: boolean) =>
     getDynamicCatalogTags(Boolean(forceRefresh))
   );
+  ipcMain.handle('store:searchQuick', (_e, q: string) => searchQuick(q || ''));
+  ipcMain.handle('store:getVersionNotes', (_e, slug: string, versionId: number) =>
+    getVersionNotes(slug, versionId)
+  );
+  ipcMain.handle('store:getGameStats', (_e, slug: string) => getGameStats(slug));
+  ipcMain.handle('store:getGameComments', (_e, gameId: number) => getGameComments(gameId));
   ipcMain.handle('store:clearCache', () => clearStoreCache());
 
   // LewdZone Per-User Profile & Auth
   ipcMain.handle('auth:getState', () => getAuthState());
   ipcMain.handle('auth:refresh', () => refreshAuthState());
-  ipcMain.handle('auth:loginWithCredentials', (_e, email: string, password: string) =>
-    loginWithCredentials(email, password)
+  ipcMain.handle('auth:loginWithCredentials', (_e, usernameOrEmail: string, password: string) =>
+    loginWithCredentials(usernameOrEmail, password)
   );
-  ipcMain.handle('auth:openAuthWindow', () => openAuthWindow(mainWindow));
   ipcMain.handle('auth:logout', () => logoutLewdZone());
   ipcMain.handle('auth:getGameStates', (_e, gameIds: number[]) => fetchRemoteGameStates(gameIds || []));
   ipcMain.handle('auth:toggleFavorite', (_e, gameId: number) => toggleRemoteFavorite(gameId));
-  ipcMain.handle('auth:getProfileCollection', (_e, kind: 'favorites' | 'library') =>
+  ipcMain.handle('auth:getProfileCollection', (_e, kind: 'favorites' | 'library' | 'history') =>
     fetchProfileCollection(kind)
+  );
+  ipcMain.handle('auth:getProfileLists', () => fetchProfileLists());
+  ipcMain.handle('auth:submitGameComment', async (_e, gameId: number, body: string) => {
+    const result = await submitGameComment(gameId, body);
+    if (!result.held) clearGameCommentsCache(gameId);
+    return result;
+  });
+  ipcMain.handle('auth:getNotifications', (_e, limit?: number) => fetchNotifications(limit));
+  ipcMain.handle('auth:markNotificationsRead', () => markNotificationsRead());
+  ipcMain.handle(
+    'auth:reportBrokenLink',
+    (
+      _e,
+      payload: {
+        versionId: number;
+        platform: string;
+        reason: string;
+        host?: string;
+        details?: string;
+      }
+    ) => submitBrokenLinkReport(payload)
   );
 
   // Downloads

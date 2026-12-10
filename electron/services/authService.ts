@@ -1,13 +1,20 @@
-import { BrowserWindow, safeStorage, session, type Session } from 'electron';
+import { safeStorage, session, type Session } from 'electron';
 import fsp from 'fs/promises';
 import path from 'path';
 import type {
+  GameCommentSubmission,
   GameSummary,
   LewdZoneAuthState,
   LewdZoneGameUserState,
+  LewdZoneNotification,
   LewdZoneUserProfile,
+  ProfileListItem,
 } from '../../shared/types';
-import { LEWDZONE_BASE_URL, parseProfileCollectionHtml } from '../../shared/lewdzoneParser';
+import {
+  LEWDZONE_BASE_URL,
+  parseProfileCollectionHtml,
+  parseProfileListsHtml,
+} from '../../shared/lewdzoneParser';
 import { attachAdBlockerToSession } from './adblocker';
 import { USER_AGENT } from './httpUtils';
 import { hardenSessionPermissions } from './security';
@@ -15,24 +22,14 @@ import { getStandardAppDirs } from './store';
 
 export const LZ_PARTITION = 'persist:lz';
 
-const OAUTH_ALLOWED_HOSTS = [
-  'lewdzone.com',
-  'accounts.google.com',
-  'apis.google.com',
-  'oauth2.googleapis.com',
-  'myaccount.google.com',
-  'gds.google.com',
-  'accounts.youtube.com',
-];
-
 interface AuthVaultHint {
-  lastIdentifier?: string;
+  userId?: string;
+  lastUsername?: string;
 }
 
 const listeners = new Set<(state: LewdZoneAuthState) => void>();
 let cachedState: LewdZoneAuthState = { isAuthenticated: false, user: null };
 let sessionInitialized = false;
-let appIconPath: string | undefined;
 let onAuthChangedCallback: (() => void) | undefined;
 
 function emitState(): void {
@@ -43,15 +40,9 @@ function emitState(): void {
   for (const cb of listeners) cb(snapshot);
 }
 
-function isOAuthAllowedUrl(rawUrl: string): boolean {
-  try {
-    const u = new URL(rawUrl);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
-    const host = u.hostname.toLowerCase();
-    return OAUTH_ALLOWED_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
-  } catch {
-    return false;
-  }
+function getUsername(value?: string | null): string | undefined {
+  const username = value?.trim();
+  return username && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username) ? username : undefined;
 }
 
 function hintFilePath(): string {
@@ -67,16 +58,37 @@ async function saveAccountHint(hint: AuthVaultHint): Promise<void> {
       ? { encrypted: true, data: safeStorage.encryptString(raw).toString('base64') }
       : { encrypted: false, data: Buffer.from(raw, 'utf8').toString('base64') };
     await fsp.writeFile(file, JSON.stringify(payload, null, 2), 'utf8');
-  } catch {
-    // non-fatal
+  } catch (err) {
+    console.warn('Could not save LewdZone account hint:', err);
   }
 }
 
-export function setAuthServiceContext(opts: {
-  iconPath?: string;
-  onSessionChanged?: () => void;
-}): void {
-  if (opts.iconPath) appIconPath = opts.iconPath;
+async function loadAccountHint(): Promise<AuthVaultHint | null> {
+  try {
+    const stored = JSON.parse(await fsp.readFile(hintFilePath(), 'utf8')) as {
+      encrypted?: boolean;
+      data?: string;
+    };
+    if (typeof stored.data !== 'string') {
+      throw new Error('LewdZone account hint has an invalid format.');
+    }
+    const raw = stored.encrypted
+      ? safeStorage.decryptString(Buffer.from(stored.data, 'base64'))
+      : Buffer.from(stored.data, 'base64').toString('utf8');
+    const hint = JSON.parse(raw) as AuthVaultHint;
+    return {
+      userId: typeof hint.userId === 'string' ? hint.userId : undefined,
+      lastUsername: getUsername(hint.lastUsername),
+    };
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.warn('Could not read LewdZone account hint:', err);
+    }
+    return null;
+  }
+}
+
+export function setAuthServiceContext(opts: { onSessionChanged?: () => void }): void {
   if (opts.onSessionChanged) onAuthChangedCallback = opts.onSessionChanged;
 }
 
@@ -84,7 +96,7 @@ export function getAuthSession(): Session {
   const sess = session.fromPartition(LZ_PARTITION);
   if (!sessionInitialized) {
     sessionInitialized = true;
-    sess.setUserAgent(USER_AGENT);
+    sess.setUserAgent(USER_AGENT, 'en-US,en;q=0.9');
     hardenSessionPermissions(sess);
     attachAdBlockerToSession(sess);
   }
@@ -130,16 +142,37 @@ export async function refreshAuthState(): Promise<LewdZoneAuthState> {
     const payload = (await res.json()) as {
       user?: {
         id?: string | number;
+        username?: string | null;
+        displayName?: string | null;
         name?: string | null;
         email?: string | null;
         image?: string | null;
       };
     } | null;
 
-    if (payload?.user && (payload.user.id || payload.user.email || payload.user.name)) {
+    if (
+      payload?.user &&
+      (payload.user.id ||
+        payload.user.email ||
+        payload.user.username ||
+        payload.user.displayName ||
+        payload.user.name)
+    ) {
+      const id = String(
+        payload.user.id ??
+          payload.user.email ??
+          payload.user.name ??
+          payload.user.username ??
+          payload.user.displayName
+      );
+      const sessionUsername =
+        getUsername(payload.user.displayName) ||
+        getUsername(payload.user.username) ||
+        getUsername(payload.user.name);
+      const hint = sessionUsername ? null : await loadAccountHint();
       const user: LewdZoneUserProfile = {
-        id: String(payload.user.id || payload.user.email || payload.user.name),
-        name: String(payload.user.name || payload.user.email || 'LewdZone Member'),
+        id,
+        name: sessionUsername || (hint?.userId === id ? hint.lastUsername : undefined) || 'LewdZone Member',
         email: payload.user.email ? String(payload.user.email) : undefined,
         image: payload.user.image ? String(payload.user.image) : undefined,
         profileUrl: `${LEWDZONE_BASE_URL}/profile/`,
@@ -160,10 +193,10 @@ export async function refreshAuthState(): Promise<LewdZoneAuthState> {
 }
 
 export async function loginWithCredentials(
-  emailOrUsername: string,
+  usernameOrEmail: string,
   password: string
 ): Promise<LewdZoneAuthState> {
-  const identifier = emailOrUsername.trim();
+  const identifier = usernameOrEmail.trim();
   if (!identifier || !password) {
     throw new Error('Username/email and password are required.');
   }
@@ -216,7 +249,7 @@ export async function loginWithCredentials(
         if (errCode === 'CredentialsSignin') {
           throw new Error('Invalid email/username or password.');
         }
-        throw new Error(`Sign-in failed (${errCode}). Try Safe Browser Sign-In.`);
+        throw new Error(`Sign-in failed (${errCode}). Check your LewdZone credentials and try again.`);
       }
     } catch (err) {
       if (err instanceof Error && err.message.includes('Sign-in') || err instanceof Error && err.message.includes('Invalid')) {
@@ -227,99 +260,19 @@ export async function loginWithCredentials(
 
   const nextState = await refreshAuthState();
   if (!nextState.isAuthenticated) {
-    throw new Error('Invalid credentials or verification required. Try Safe Browser Sign-In.');
+    throw new Error('Invalid credentials or verification required.');
   }
 
-  await saveAccountHint({ lastIdentifier: identifier });
-  return nextState;
-}
-
-export async function openAuthWindow(parent: BrowserWindow | null): Promise<LewdZoneAuthState> {
-  const sess = getAuthSession();
-
-  await new Promise<void>((resolve) => {
-    const win = new BrowserWindow({
-      width: 540,
-      height: 720,
-      parent: parent || undefined,
-      modal: Boolean(parent),
-      title: 'Sign In to LewdZone — LZ Launcher',
-      icon: appIconPath,
-      autoHideMenuBar: true,
-      backgroundColor: '#09090d',
-      webPreferences: {
-        partition: LZ_PARTITION,
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        webSecurity: true,
-        allowRunningInsecureContent: false,
-      },
-    });
-
-    // Generic Chrome UA ensures Google OAuth does not block sign-in as an embedded Electron frame
-    win.webContents.setUserAgent(USER_AGENT);
-
-    // Allow Google OAuth / LewdZone auth popups in-window; deny all ads or unrelated popups
-    win.webContents.setWindowOpenHandler(({ url }) => {
-      if (url && isOAuthAllowedUrl(url)) {
-        void win.loadURL(url, { userAgent: USER_AGENT });
-      }
-      return { action: 'deny' };
-    });
-
-    win.webContents.on('will-navigate', (event, navUrl) => {
-      if (!isOAuthAllowedUrl(navUrl)) {
-        event.preventDefault();
-      }
-    });
-
-    let settled = false;
-    const finish = () => {
-      if (!settled) {
-        settled = true;
-        if (!win.isDestroyed()) win.close();
-        resolve();
-      }
-    };
-
-    const checkSession = async () => {
-      if (settled || win.isDestroyed()) return;
-      try {
-        const curUrl = win.webContents.getURL();
-        if (
-          curUrl.startsWith(LEWDZONE_BASE_URL) &&
-          !curUrl.includes('/login') &&
-          !curUrl.includes('/register') &&
-          !curUrl.includes('/api/auth/signin')
-        ) {
-          const state = await refreshAuthState();
-          if (state.isAuthenticated) {
-            finish();
-          }
-        }
-      } catch {
-        // ignore transient checks
-      }
-    };
-
-    win.webContents.on('did-finish-load', () => {
-      void checkSession();
-    });
-
-    win.on('closed', () => {
-      if (!settled) {
-        settled = true;
-        resolve();
-      }
-    });
-
-    // Ensure session uses generic Chrome UA before loading login page
-    sess.setUserAgent(USER_AGENT);
-    void win.loadURL(`${LEWDZONE_BASE_URL}/login/`, { userAgent: USER_AGENT });
-  });
-
-  return refreshAuthState();
+  const username = getUsername(identifier);
+  const displayName =
+    (nextState.user?.name !== 'LewdZone Member' ? getUsername(nextState.user?.name) : undefined) ||
+    username;
+  if (displayName && nextState.user && displayName !== nextState.user.name) {
+    cachedState = { ...nextState, user: { ...nextState.user, name: displayName } };
+    emitState();
+  }
+  await saveAccountHint({ userId: nextState.user?.id, lastUsername: username });
+  return getAuthState();
 }
 
 export async function logoutLewdZone(): Promise<LewdZoneAuthState> {
@@ -406,7 +359,7 @@ export async function toggleRemoteFavorite(
 }
 
 export async function fetchProfileCollection(
-  kind: 'favorites' | 'library'
+  kind: 'favorites' | 'library' | 'history'
 ): Promise<GameSummary[]> {
   if (!cachedState.isAuthenticated) {
     return [];
@@ -422,4 +375,148 @@ export async function fetchProfileCollection(
   }
   const html = await res.text();
   return parseProfileCollectionHtml(html);
+}
+
+export async function fetchProfileLists(): Promise<ProfileListItem[]> {
+  if (!cachedState.isAuthenticated) {
+    throw new Error('Sign in to your LewdZone account to view your lists.');
+  }
+  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/profile/lists/`, {
+    headers: {
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Cache-Control': 'no-cache',
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to load LewdZone profile lists (HTTP ${res.status}).`);
+  }
+  if (res.url && new URL(res.url).pathname.startsWith('/login')) {
+    throw new Error('LewdZone redirected to sign-in. Please refresh your account session.');
+  }
+  return parseProfileListsHtml(await res.text());
+}
+
+export async function submitGameComment(
+  gameId: number,
+  body: string
+): Promise<GameCommentSubmission> {
+  if (!cachedState.isAuthenticated) {
+    throw new Error('Sign in to your LewdZone account to comment.');
+  }
+  if (!Number.isInteger(gameId) || gameId <= 0) {
+    throw new Error('A valid game is required to submit a comment.');
+  }
+  const cleanBody = body.trim();
+  if (!cleanBody) {
+    throw new Error('Write a comment before submitting.');
+  }
+
+  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/api/comments`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Origin: LEWDZONE_BASE_URL,
+    },
+    body: JSON.stringify({ body: cleanBody, gameId }),
+  });
+  const json = (await res.json()) as {
+    code?: string;
+    error?: string;
+    held?: boolean;
+    message?: string;
+    comment?: { id?: number };
+  };
+  if (!res.ok) {
+    const errorCode = json.code || json.error;
+    if (res.status === 403 && errorCode === 'username_required') {
+      throw new Error('Set a username on your LewdZone account before commenting.');
+    }
+    throw new Error(json.message || json.error || `Comment submission failed (HTTP ${res.status}).`);
+  }
+
+  const commentId = Number(json.comment?.id);
+  return {
+    held: Boolean(json.held),
+    message: json.message,
+    commentId: Number.isInteger(commentId) && commentId > 0 ? commentId : undefined,
+  };
+}
+
+export async function fetchNotifications(
+  limit = 20
+): Promise<{ notifications: LewdZoneNotification[]; unreadCount: number }> {
+  if (!cachedState.isAuthenticated) {
+    return { notifications: [], unreadCount: 0 };
+  }
+  try {
+    const res = await fetchWithLzSession(
+      `${LEWDZONE_BASE_URL}/api/notifications?limit=${encodeURIComponent(String(limit))}`,
+      { headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' } }
+    );
+    if (!res.ok) return { notifications: [], unreadCount: 0 };
+    const json = (await res.json()) as {
+      unreadCount?: number;
+      notifications?: Array<{
+        id?: number;
+        title?: string;
+        message?: string;
+        body?: string;
+        url?: string;
+        href?: string;
+        isRead?: boolean;
+        createdAt?: string;
+      }>;
+    };
+    const notifications: LewdZoneNotification[] = (json.notifications || []).map((n) => ({
+      id: Number(n.id || 0),
+      title: n.title ? String(n.title) : undefined,
+      message: n.message ? String(n.message) : n.body ? String(n.body) : undefined,
+      url: n.url || n.href || undefined,
+      isRead: Boolean(n.isRead),
+      createdAt: String(n.createdAt || ''),
+    }));
+    return {
+      notifications,
+      unreadCount: Number(json.unreadCount ?? notifications.filter((n) => !n.isRead).length),
+    };
+  } catch {
+    return { notifications: [], unreadCount: 0 };
+  }
+}
+
+export async function markNotificationsRead(): Promise<void> {
+  if (!cachedState.isAuthenticated) return;
+  await fetchWithLzSession(`${LEWDZONE_BASE_URL}/api/notifications/mark-read`, {
+    method: 'POST',
+    headers: { Origin: LEWDZONE_BASE_URL },
+  }).catch(() => undefined);
+}
+
+export async function submitBrokenLinkReport(payload: {
+  versionId: number;
+  platform: string;
+  reason: string;
+  host?: string;
+  details?: string;
+}): Promise<{ ok: boolean; message: string }> {
+  if (!cachedState.isAuthenticated) {
+    return { ok: false, message: 'Sign in to your LewdZone account to submit broken link reports.' };
+  }
+  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/api/link-reports`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: LEWDZONE_BASE_URL,
+    },
+    body: JSON.stringify(payload),
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (res.status === 409) {
+    return { ok: true, message: json.message || 'This mirror issue has already been reported recently.' };
+  }
+  if (!res.ok) {
+    return { ok: false, message: json.error || json.message || `Report failed (HTTP ${res.status}).` };
+  }
+  return { ok: true, message: json.message || 'Broken link report submitted. Thank you!' };
 }

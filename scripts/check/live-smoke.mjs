@@ -11,10 +11,12 @@ runScript('Check :: Live Integration Smoke Test', async () => {
   const clientPath = path.join(ROOT_DIR, 'dist-electron', 'electron', 'services', 'lewdzoneClient.js');
   const transferPath = path.join(ROOT_DIR, 'dist-electron', 'electron', 'services', 'transferResolver.js');
   const hostsPath = path.join(ROOT_DIR, 'dist-electron', 'electron', 'services', 'hostResolvers.js');
+  const parserPath = path.join(ROOT_DIR, 'dist-electron', 'shared', 'lewdzoneParser.js');
 
   const { getHomeData, getCatalog, getGameDetail, getDynamicCatalogTags } = require(clientPath);
   const { sanitizeRevealedUrl } = require(transferPath);
   const { rankMirrorsForSmartInstall, resolveHostDownload } = require(hostsPath);
+  const { parseProfileListsHtml } = require(parserPath);
 
   log.step('Verify MEGA affiliate suffix & CR URL sanitizer');
   const cleanMega = sanitizeRevealedUrl(
@@ -24,6 +26,21 @@ runScript('Check :: Live Integration Smoke Test', async () => {
     throw new Error(`Sanitizer failed: ${cleanMega}`);
   }
   log.ok('URL sanitizer passed');
+
+  log.step('Verify live community-list parser');
+  const listsRes = await fetch('https://lewdzone.com/lists/', {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36',
+      'Accept-Language': 'en-US,en;q=0.9',
+    },
+  });
+  if (!listsRes.ok) throw new Error(`Community lists returned HTTP ${listsRes.status}`);
+  const lists = parseProfileListsHtml(await listsRes.text());
+  if (!lists.length || !lists.some((item) => item.title && item.url && item.gameCount)) {
+    throw new Error('Expected list titles, links, and game counts from the live lists page');
+  }
+  log.ok(`Community lists parsed (${lists.length} entries)`);
 
   log.step('Verify live getHomeData()');
   const home = await getHomeData(true);

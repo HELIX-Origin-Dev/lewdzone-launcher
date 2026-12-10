@@ -27,6 +27,7 @@ import {
   parseHomeFeaturedHtml,
   parseHomeRailsHtml,
   parseSiteDiscordUrl,
+  resolveLewdZoneUrl,
 } from '@shared/lewdzoneParser';
 import { CURATED_TAGS } from '@shared/tags';
 import { getHostMeta } from '@shared/hosts';
@@ -520,6 +521,37 @@ export function installCapacitorBridge(): void {
         }
         return CURATED_TAGS;
       },
+      searchQuick: async (q: string) => {
+        const clean = q.trim();
+        if (clean.length < 2) return [];
+        try {
+          const res = await nativeFetchText(`${LEWDZONE_BASE_URL}/api/search?q=${encodeURIComponent(clean)}`);
+          const json = JSON.parse(res.text) as { games?: any[] };
+          return (json.games || []).slice(0, 10).map((g) => ({
+            id: Number(g.id || 0),
+            title: String(g.title || ''),
+            slug: String(g.slug || ''),
+            coverUrl: resolveLewdZoneUrl(g.coverThumb || g.cover || ''),
+            engine: String(g.engine || ''),
+            developer: String(g.developer || ''),
+          }));
+        } catch {
+          return [];
+        }
+      },
+      getVersionNotes: async (slug: string, versionId: number) => {
+        try {
+          const res = await nativeFetchText(
+            `${LEWDZONE_BASE_URL}/api/lz/version-notes?slug=${encodeURIComponent(slug)}&id=${encodeURIComponent(String(versionId))}`
+          );
+          const json = JSON.parse(res.text) as { html?: string };
+          return String(json?.html || '');
+        } catch {
+          return '';
+        }
+      },
+      getGameStats: async () => null,
+      getGameComments: async () => ({ comments: [], totalCount: 0 }),
       clearCache: async () => {
         memCache.clear();
       },
@@ -530,13 +562,22 @@ export function installCapacitorBridge(): void {
       loginWithCredentials: async () => {
         throw new Error('LewdZone profile sign-in is currently supported on Desktop.');
       },
-      openAuthWindow: async () => ({ isAuthenticated: false, user: null }),
       logout: async () => ({ isAuthenticated: false, user: null }),
       getGameStates: async () => ({ favorites: {}, shelves: {} }),
       toggleFavorite: async () => {
         throw new Error('Sign in on Desktop to sync LewdZone favorites.');
       },
       getProfileCollection: async () => [],
+      getProfileLists: async () => [],
+      submitGameComment: async () => {
+        throw new Error('LewdZone comments are currently supported on Desktop.');
+      },
+      getNotifications: async () => ({ notifications: [], unreadCount: 0 }),
+      markNotificationsRead: async () => undefined,
+      reportBrokenLink: async () => ({
+        ok: false,
+        message: 'Sign in on Desktop to report broken links in-app.',
+      }),
       onStateChange: () => () => undefined,
     },
     downloads: {

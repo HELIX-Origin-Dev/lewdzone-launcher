@@ -38,19 +38,29 @@ const api: LZLauncherAPI = {
     getGameDetail: (slug: string, forceRefresh?: boolean, version?: string) =>
       ipcRenderer.invoke('store:getGameDetail', slug, forceRefresh, version),
     getTags: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getTags', forceRefresh),
+    searchQuick: (q: string) => ipcRenderer.invoke('store:searchQuick', q),
+    getVersionNotes: (slug: string, versionId: number) =>
+      ipcRenderer.invoke('store:getVersionNotes', slug, versionId),
+    getGameStats: (slug: string) => ipcRenderer.invoke('store:getGameStats', slug),
+    getGameComments: (gameId: number) => ipcRenderer.invoke('store:getGameComments', gameId),
     clearCache: () => ipcRenderer.invoke('store:clearCache'),
   },
   auth: {
     getState: () => ipcRenderer.invoke('auth:getState'),
     refresh: () => ipcRenderer.invoke('auth:refresh'),
-    loginWithCredentials: (email: string, password: string) =>
-      ipcRenderer.invoke('auth:loginWithCredentials', email, password),
-    openAuthWindow: () => ipcRenderer.invoke('auth:openAuthWindow'),
+    loginWithCredentials: (usernameOrEmail: string, password: string) =>
+      ipcRenderer.invoke('auth:loginWithCredentials', usernameOrEmail, password),
     logout: () => ipcRenderer.invoke('auth:logout'),
     getGameStates: (gameIds: number[]) => ipcRenderer.invoke('auth:getGameStates', gameIds),
     toggleFavorite: (gameId: number) => ipcRenderer.invoke('auth:toggleFavorite', gameId),
-    getProfileCollection: (kind: 'favorites' | 'library') =>
+    getProfileCollection: (kind: 'favorites' | 'library' | 'history') =>
       ipcRenderer.invoke('auth:getProfileCollection', kind),
+    getProfileLists: () => ipcRenderer.invoke('auth:getProfileLists'),
+    submitGameComment: (gameId: number, body: string) =>
+      ipcRenderer.invoke('auth:submitGameComment', gameId, body),
+    getNotifications: (limit?: number) => ipcRenderer.invoke('auth:getNotifications', limit),
+    markNotificationsRead: () => ipcRenderer.invoke('auth:markNotificationsRead'),
+    reportBrokenLink: (payload) => ipcRenderer.invoke('auth:reportBrokenLink', payload),
     onStateChange: (cb: (state: LewdZoneAuthState) => void) => subscribe('auth:updated', cb),
   },
   downloads: {

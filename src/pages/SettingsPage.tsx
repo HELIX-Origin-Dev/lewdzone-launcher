@@ -8,7 +8,6 @@ import {
   FolderCog,
   KeyRound,
   Lock,
-  LogIn,
   LogOut,
   MessageSquare,
   Palette,
@@ -82,7 +81,6 @@ export const SettingsPage: React.FC = () => {
     adblockStats,
     authState,
     loginWithCredentials,
-    openAuthWindow,
     logoutAccount,
     refreshAuth,
     catalogTags,
@@ -193,27 +191,8 @@ export const SettingsPage: React.FC = () => {
               <div className={styles.rowInfo}>
                 <strong>Sign In to LewdZone</strong>
                 <span>
-                  Unlock community download hosts (Pixeldrain, Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes) and sync your LewdZone favorites. Uses a clean Chrome user-agent for Google Sign-In compatibility.
+                  Unlock community download hosts (Pixeldrain, Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes) and sync your LewdZone favorites.
                 </span>
-              </div>
-              <div className={styles.communityActions}>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={authBusy}
-                  onClick={async () => {
-                    setAuthBusy(true);
-                    try {
-                      await openAuthWindow();
-                    } catch (err: any) {
-                      notify(err?.message || 'Sign-in window cancelled', 'warning');
-                    } finally {
-                      setAuthBusy(false);
-                    }
-                  }}
-                >
-                  <LogIn size={13} /> Sign In with Browser / Google
-                </Button>
               </div>
             </div>
 
@@ -234,8 +213,8 @@ export const SettingsPage: React.FC = () => {
               }}
             >
               <div className={styles.rowInfo}>
-                <strong>Direct Email / Username Sign-In</strong>
-                <span>Sign in directly with your LewdZone credentials, or use Browser Sign-In above for Google accounts.</span>
+                <strong>Username or Email and Password</strong>
+                <span>Use your LewdZone username or email address and password.</span>
               </div>
               <div className={styles.vaultInputRow}>
                 <input

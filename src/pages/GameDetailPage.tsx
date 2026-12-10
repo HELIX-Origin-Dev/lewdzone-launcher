@@ -8,18 +8,20 @@ import {
   Globe,
   Heart,
   Lock,
+  MessageSquare,
   Play,
   RefreshCw,
   Server,
   Square,
   Star,
 } from 'lucide-react';
-import type { GameDetail, MirrorPlatform } from '@shared/types';
+import type { GameCommentItem, GameDetail, GameStatsSummary, MirrorPlatform } from '@shared/types';
 import { getGameStateTone, getPlatformLabel } from '@shared/format';
 import { useLauncher } from '@/context/LauncherContext';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
 import { GameCard } from '@/components/GameCard';
 import { MirrorPickerModal } from '@/components/MirrorPickerModal';
 import styles from './GameDetailPage.module.scss';
@@ -35,7 +37,6 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
     downloads,
     settings,
     authState,
-    openAuthWindow,
     preferredMirrorPlatform,
     navigate,
     catalogQuery,
@@ -57,8 +58,19 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
   const [installingExtraUrl, setInstallingExtraUrl] = useState<string | null>(null);
   const [remoteFav, setRemoteFav] = useState<boolean>(false);
   const [selectedVer, setSelectedVer] = useState<string | undefined>(undefined);
+  const [versionNotesHtml, setVersionNotesHtml] = useState<string | null>(null);
+  const [stats, setStats] = useState<GameStatsSummary | null>(null);
+  const [comments, setComments] = useState<GameCommentItem[]>([]);
+  const [commentsTotal, setCommentsTotal] = useState(0);
+  const [commentDraft, setCommentDraft] = useState('');
+  const [commentBusy, setCommentBusy] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Link is dead / 404');
+  const [reportHost, setReportHost] = useState('');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
 
-  const load = async (force = false, ver?: string) => {
+  const load = async (force = false, ver?: string, versionId?: number) => {
     setLoading(true);
     setError(null);
     try {
@@ -67,6 +79,30 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
       const plats = [...new Set(detail.mirrors.filter((m) => m.tier !== 'dead').map((m) => m.platform))];
       if (plats.length > 0) {
         setTargetPlatform(plats.includes(preferredMirrorPlatform) ? preferredMirrorPlatform : plats[0]);
+      }
+      if (versionId) {
+        window.lz.store
+          .getVersionNotes(slug, versionId)
+          .then((html) => setVersionNotesHtml(html || null))
+          .catch(() => setVersionNotesHtml(null));
+      } else {
+        setVersionNotesHtml(null);
+      }
+      window.lz.store
+        .getGameStats(slug)
+        .then(setStats)
+        .catch(() => setStats(null));
+      if (detail.postId > 0) {
+        window.lz.store
+          .getGameComments(detail.postId)
+          .then((res) => {
+            setComments(res.comments);
+            setCommentsTotal(res.totalCount);
+          })
+          .catch(() => {
+            setComments([]);
+            setCommentsTotal(0);
+          });
       }
       if (detail.postId > 0 && authState.isAuthenticated) {
         window.lz.auth
@@ -87,6 +123,43 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
     setSelectedVer(undefined);
     void load(false, undefined);
   }, [slug, authState.isAuthenticated]);
+
+  const submitComment = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!game || !commentDraft.trim() || commentBusy) return;
+    if (!authState.isAuthenticated) {
+      notify('Sign in with your LewdZone username and password to comment.', 'info');
+      navigate('profile');
+      return;
+    }
+
+    const body = commentDraft.trim();
+    setCommentBusy(true);
+    try {
+      const result = await window.lz.auth.submitGameComment(game.postId, body);
+      setCommentDraft('');
+      if (result.held) {
+        notify(result.message || 'Your comment is awaiting moderation.', 'info');
+        return;
+      }
+
+      const comment: GameCommentItem = {
+        id: result.commentId || -Date.now(),
+        body,
+        score: 0,
+        username: authState.user?.name || 'Member',
+        createdAt: new Date().toISOString(),
+        repliesCount: 0,
+      };
+      setComments((current) => [comment, ...current].slice(0, 12));
+      setCommentsTotal((total) => total + 1);
+      notify(result.message || 'Comment posted.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to submit your comment.', 'danger');
+    } finally {
+      setCommentBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -249,7 +322,8 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
                 size="lg"
                 onClick={async () => {
                   if (!authState.isAuthenticated) {
-                    await openAuthWindow();
+                    notify('Sign in with your LewdZone username and password to sync favorites.', 'info');
+                    navigate('profile');
                     return;
                   }
                   try {
@@ -320,9 +394,9 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
               <Button
                 variant="primary"
                 size="sm"
-                onClick={async () => {
-                  const res = await openAuthWindow();
-                  if (res.isAuthenticated) void load(true, selectedVer);
+                onClick={() => {
+                  notify('Sign in with your LewdZone username and password to unlock community mirrors.', 'info');
+                  navigate('profile');
                 }}
               >
                 Sign In to Unlock
@@ -349,7 +423,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
                       onClick={() => {
                         const nextVer = v.latest ? undefined : cleanVer;
                         setSelectedVer(nextVer);
-                        void load(false, nextVer);
+                        void load(false, nextVer, v.id);
                       }}
                     >
                       {v.label}
@@ -388,13 +462,73 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
             <p className={styles.synopsis}>{game.synopsis}</p>
           </section>
 
-          {game.changelogHtml && (
+          {(versionNotesHtml || game.changelogHtml) && (
             <section className={styles.panel}>
-              <h2>What&apos;s New in v{game.version}</h2>
+              <h2>What&apos;s New in v{selectedVer || game.version}</h2>
               <div
                 className={styles.changelog}
-                dangerouslySetInnerHTML={{ __html: game.changelogHtml }}
+                dangerouslySetInnerHTML={{ __html: versionNotesHtml || game.changelogHtml || '' }}
               />
+            </section>
+          )}
+
+          {game.postId > 0 && (
+            <section className={styles.panel}>
+              <h2>
+                <MessageSquare size={16} /> Community Comments ({commentsTotal})
+              </h2>
+              {authState.isAuthenticated ? (
+                <form className={styles.commentForm} onSubmit={submitComment}>
+                  <textarea
+                    className={styles.commentInput}
+                    aria-label="Write a comment"
+                    placeholder="Share your thoughts about this game..."
+                    value={commentDraft}
+                    onChange={(event) => setCommentDraft(event.target.value)}
+                    disabled={commentBusy}
+                  />
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    disabled={commentBusy || !commentDraft.trim()}
+                  >
+                    {commentBusy ? 'Posting...' : 'Post Comment'}
+                  </Button>
+                </form>
+              ) : (
+                <div className={styles.commentSignIn}>
+                  <span>Sign in to join the conversation.</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      notify('Sign in with your LewdZone username and password to comment.', 'info');
+                      navigate('profile');
+                    }}
+                  >
+                    Sign In
+                  </Button>
+                </div>
+              )}
+              {comments.length > 0 ? (
+                <div className={styles.commentList}>
+                  {comments.slice(0, 6).map((c) => (
+                    <div key={c.id} className={styles.commentItem}>
+                      <div className={styles.commentMeta}>
+                        <strong>{c.username}</strong>
+                        <span>
+                          {c.score !== 0 ? `${c.score > 0 ? '+' : ''}${c.score} · ` : ''}
+                          {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}
+                        </span>
+                      </div>
+                      <p className={styles.commentBody}>{c.body}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className={styles.commentEmpty}>No comments yet.</p>
+              )}
             </section>
           )}
 
@@ -447,6 +581,12 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
                 <span>Mirrors</span>
                 <span>{game.mirrors.length} available</span>
               </div>
+              {stats && stats.downloadsLast30 > 0 && (
+                <div className={styles.metaRow}>
+                  <span>30d Downloads</span>
+                  <span>{stats.downloadsLast30.toLocaleString()}</span>
+                </div>
+              )}
             </div>
           </section>
 
@@ -535,16 +675,14 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
               >
                 <ExternalLink size={13} /> Open on LewdZone
               </Button>
-              {game.reportBrokenUrl && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  fullWidth
-                  onClick={() => window.lz.window.openExternal(game.reportBrokenUrl!)}
-                >
-                  <Flag size={13} /> Report Broken Link
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                fullWidth
+                onClick={() => setReportOpen(true)}
+              >
+                <Flag size={13} /> Report Broken Link
+              </Button>
             </div>
           </section>
         </aside>
@@ -568,6 +706,102 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
         onSelectMirror={(m) => installMirror(game, m)}
         onSelectSplitGroup={(ms) => installSplitGroup(game, ms)}
       />
+
+      <Modal
+        open={reportOpen}
+        title={`Report Broken Link — ${game.title}`}
+        onClose={() => setReportOpen(false)}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p style={{ margin: 0, fontSize: 13, opacity: 0.8 }}>
+            Submit a broken-link report to LewdZone for <strong>{game.title}</strong> ({getPlatformLabel(targetPlatform)}).
+          </p>
+          <select
+            className={styles.platformSelect}
+            value={reportReason}
+            onChange={(e) => setReportReason(e.target.value)}
+          >
+            <option value="Link is dead / 404">Link is dead / 404</option>
+            <option value="File deleted / DMCA">File deleted / DMCA</option>
+            <option value="Wrong version or corrupted archive">Wrong version or corrupted archive</option>
+            <option value="Other issue">Other issue</option>
+          </select>
+          <input
+            type="text"
+            placeholder="Host name (optional, e.g. Pixeldrain, FileKnot)"
+            value={reportHost}
+            onChange={(e) => setReportHost(e.target.value)}
+            style={{
+              height: 34,
+              padding: '0 10px',
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: '#121420',
+              color: '#fff',
+            }}
+          />
+          <textarea
+            placeholder="Additional details (optional)..."
+            rows={3}
+            value={reportDetails}
+            onChange={(e) => setReportDetails(e.target.value)}
+            style={{
+              padding: 10,
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: '#121420',
+              color: '#fff',
+              resize: 'vertical',
+            }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            {game.reportBrokenUrl && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => window.lz.window.openExternal(game.reportBrokenUrl!)}
+              >
+                Open Web Forum
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={reportBusy}
+              onClick={async () => {
+                if (!authState.isAuthenticated) {
+                  notify('Sign in with your LewdZone username and password to submit a report.', 'info');
+                  navigate('profile');
+                  return;
+                }
+                const activeVerId =
+                  game.versions?.find((v) =>
+                    selectedVer ? v.label.replace(/^v\.?\s*/i, '') === selectedVer : v.latest
+                  )?.id || game.postId;
+                setReportBusy(true);
+                try {
+                  const res = await window.lz.auth.reportBrokenLink({
+                    versionId: activeVerId,
+                    platform: targetPlatform,
+                    reason: reportReason,
+                    host: reportHost.trim() || undefined,
+                    details: reportDetails.trim() || undefined,
+                  });
+                  notify(res.message, res.ok ? 'success' : 'warning');
+                  if (res.ok) {
+                    setReportDetails('');
+                    setReportOpen(false);
+                  }
+                } finally {
+                  setReportBusy(false);
+                }
+              }}
+            >
+              {authState.isAuthenticated ? 'Submit Report' : 'Sign In to Report'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {lightboxImg && (
         <div className={styles.lightbox} onClick={() => setLightboxImg(null)}>

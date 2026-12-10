@@ -21,7 +21,7 @@ import {
   platformFilterToMirrorPlatform,
 } from '@shared/platform';
 
-export type NavView = 'discover' | 'catalog' | 'detail' | 'library' | 'downloads' | 'settings';
+export type NavView = 'discover' | 'catalog' | 'detail' | 'library' | 'downloads' | 'profile' | 'settings';
 
 export interface ToastMessage {
   id: string;
@@ -65,8 +65,7 @@ interface LauncherContextValue {
 
   // Actions
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
-  loginWithCredentials: (email: string, password: string) => Promise<LewdZoneAuthState>;
-  openAuthWindow: () => Promise<LewdZoneAuthState>;
+  loginWithCredentials: (usernameOrEmail: string, password: string) => Promise<LewdZoneAuthState>;
   logoutAccount: () => Promise<void>;
   refreshAuth: () => Promise<LewdZoneAuthState>;
   smartInstall: (game: GameDetail, platform?: MirrorPlatform, variant?: string) => Promise<void>;
@@ -334,8 +333,8 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const loginWithCredentials = useCallback(
-    async (email: string, password: string) => {
-      const next = await window.lz.auth.loginWithCredentials(email, password);
+    async (usernameOrEmail: string, password: string) => {
+      const next = await window.lz.auth.loginWithCredentials(usernameOrEmail, password);
       setAuthState(next);
       if (next.isAuthenticated) {
         notify(`Signed in as ${next.user?.name || 'LewdZone Member'}`, 'success');
@@ -344,15 +343,6 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     },
     [notify]
   );
-
-  const openAuthWindow = useCallback(async () => {
-    const next = await window.lz.auth.openAuthWindow();
-    setAuthState(next);
-    if (next.isAuthenticated) {
-      notify(`Signed in as ${next.user?.name || 'LewdZone Member'}`, 'success');
-    }
-    return next;
-  }, [notify]);
 
   const logoutAccount = useCallback(async () => {
     const next = await window.lz.auth.logout();
@@ -405,7 +395,6 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     dismissToast,
     updateSettings,
     loginWithCredentials,
-    openAuthWindow,
     logoutAccount,
     refreshAuth,
     smartInstall,

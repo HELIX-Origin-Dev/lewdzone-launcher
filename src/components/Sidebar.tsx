@@ -17,8 +17,7 @@ import { formatSpeed } from '@shared/format';
 import styles from './Sidebar.module.scss';
 
 export const Sidebar: React.FC = () => {
-  const { view, navigate, library, downloads, activeDownloadsCount, catalogQuery, authState, openAuthWindow } =
-    useLauncher();
+  const { view, navigate, library, downloads, activeDownloadsCount, catalogQuery, authState } = useLauncher();
 
   const activeTask = downloads.find(
     (d) => d.stage !== 'completed' && d.stage !== 'failed' && d.stage !== 'cancelled'
@@ -149,11 +148,8 @@ export const Sidebar: React.FC = () => {
           <DiscordButton variant="sidebar" size="sm" label="LewdZone Discord" />
         </div>
         <button
-          className={styles.navItem}
-          onClick={() => {
-            if (authState.isAuthenticated) navigate('settings');
-            else void openAuthWindow();
-          }}
+          className={`${styles.navItem} ${view === 'profile' ? styles.active : ''}`}
+          onClick={() => navigate('profile')}
           title={
             authState.isAuthenticated
               ? `Signed in as ${authState.user?.name}`
@@ -162,7 +158,7 @@ export const Sidebar: React.FC = () => {
         >
           <span className={styles.navItemLeft}>
             {authState.isAuthenticated ? <UserCheck size={16} color="#22c55e" /> : <LogIn size={16} />}
-            <span>{authState.isAuthenticated ? authState.user?.name || 'Profile' : 'Sign In'}</span>
+            <span>{authState.isAuthenticated ? authState.user?.name || 'Profile' : 'Profile / Sign In'}</span>
           </span>
           {authState.isAuthenticated && <span className={styles.counter}>Online</span>}
         </button>

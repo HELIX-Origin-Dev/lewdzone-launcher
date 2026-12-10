@@ -117,14 +117,14 @@ try {
   $titleFont = New-Object System.Drawing.Font('Segoe UI', 42, [System.Drawing.FontStyle]::Bold)
   $whiteBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(248, 250, 252))
   $accentBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(244, 63, 94))
-  $g.DrawString('LewdZone', $titleFont, $whiteBrush, 64, 162)
+  $g.DrawString('LZ', $titleFont, $whiteBrush, 64, 162)
   $g.DrawString('Launcher', $titleFont, $accentBrush, 64, 224)
 
   # Subtitle
   $subFont = New-Object System.Drawing.Font('Segoe UI', 15.5, [System.Drawing.FontStyle]::Regular)
   $mutedBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(182, 190, 206))
   $nl = [Environment]::NewLine
-  $subText = "Clean account-free game storefront," + $nl + "two-tier multi-host downloader," + $nl + "built-in AdShield & game library."
+  $subText = "Clean desktop game storefront," + $nl + "two-tier multi-host downloader," + $nl + "AdShield, profiles & game library."
   $g.DrawString($subText, $subFont, $mutedBrush, (New-Object System.Drawing.RectangleF(68, 306, 470, 110)))
 
   # Platform pills row

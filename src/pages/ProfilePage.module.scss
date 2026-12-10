@@ -1,0 +1,251 @@
+@use '../styles/tokens' as *;
+@use '../styles/mixins' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 28px;
+  max-width: 1200px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: $bg-card;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-lg;
+  padding: 18px 20px;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: $accent-muted;
+  border: 1px solid $accent-border;
+  color: $accent-text;
+  @include flex-center;
+  font-weight: 800;
+  font-size: 18px;
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.identityMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  h1 {
+    font-size: 20px;
+    font-weight: 800;
+    margin: 0;
+  }
+
+  span {
+    font-size: 13px;
+    color: $text-secondary;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tabBtn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: $radius-pill;
+  border: 1px solid $border-subtle;
+  background: rgba(255, 255, 255, 0.03);
+  color: $text-secondary;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all $transition-fast;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: $text-primary;
+  }
+}
+
+.tabActive {
+  background: $accent-muted;
+  border-color: $accent-border;
+  color: #fff;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.listGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.listCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  color: $text-primary;
+  background: $bg-card;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-md;
+  transition: border-color $transition-fast, background $transition-fast;
+
+  &:hover {
+    border-color: $accent-border;
+    background: rgba(255, 255, 255, 0.04);
+  }
+}
+
+.listCover,
+.listCoverPlaceholder {
+  flex: 0 0 104px;
+  width: 104px;
+  height: 72px;
+  border-radius: $radius-sm;
+  object-fit: cover;
+  background: $bg-input;
+}
+
+.listCoverPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $text-secondary;
+}
+
+.listDetails {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+
+  strong {
+    font-size: 13.5px;
+  }
+
+  > span {
+    color: $text-secondary;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .listStats {
+    color: $text-muted;
+    font-size: 11px;
+  }
+}
+
+.notifList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notifRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: $radius-md;
+  background: $bg-card;
+  border: 1px solid $border-subtle;
+}
+
+.notifUnread {
+  border-color: $accent-border;
+}
+
+.notifBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  strong {
+    font-size: 13.5px;
+  }
+
+  span {
+    font-size: 12.5px;
+    color: $text-secondary;
+  }
+}
+
+.signInBox {
+  background: $bg-card;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-lg;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 620px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  p {
+    margin: 0;
+    color: $text-secondary;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+}
+
+.formRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  input {
+    flex: 1;
+    min-width: 170px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: $radius-sm;
+    border: 1px solid $border-subtle;
+    background: $bg-input;
+    color: $text-primary;
+    font-size: 13px;
+  }
+}
