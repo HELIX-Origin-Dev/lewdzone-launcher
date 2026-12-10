@@ -1,10 +1,19 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   AdBlockStats,
   AppSettings,
   CatalogQuery,
   DownloadTask,
   GameDetail,
+  GameSummary,
   LewdZoneAuthState,
   LibraryCollection,
   LibraryGame,
@@ -21,7 +30,15 @@ import {
   platformFilterToMirrorPlatform,
 } from '@shared/platform';
 
-export type NavView = 'discover' | 'catalog' | 'detail' | 'library' | 'downloads' | 'profile' | 'settings';
+export type NavView =
+  | 'discover'
+  | 'catalog'
+  | 'detail'
+  | 'library'
+  | 'downloads'
+  | 'requests'
+  | 'profile'
+  | 'settings';
 
 export interface ToastMessage {
   id: string;
@@ -41,6 +58,8 @@ interface LauncherContextValue {
 
   library: LibraryGame[];
   libraryBySlug: Map<string, LibraryGame>;
+  remoteFavoriteGames: GameSummary[];
+  refreshFavorites: () => Promise<void>;
   collections: LibraryCollection[];
   catalogTags: TagItem[];
   refreshCatalogTags: () => Promise<void>;
@@ -73,7 +92,7 @@ interface LauncherContextValue {
   installSplitGroup: (game: GameDetail, mirrors: MirrorLink[]) => Promise<void>;
   launchGame: (slug: string) => Promise<void>;
   stopGame: (slug: string) => Promise<void>;
-  toggleFavorite: (slug: string) => Promise<void>;
+  toggleFavorite: (slug: string, postId?: number) => Promise<boolean>;
 }
 
 const DEFAULT_ADBLOCK: AdBlockStats = {
@@ -102,6 +121,7 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
 
   const [library, setLibrary] = useState<LibraryGame[]>([]);
+  const [remoteFavoriteGames, setRemoteFavoriteGames] = useState<GameSummary[]>([]);
   const [collections, setCollections] = useState<LibraryCollection[]>([]);
   const [catalogTags, setCatalogTags] = useState<TagItem[]>(CURATED_TAGS);
   const [runningGames, setRunningGames] = useState<RunningGameState[]>([]);
@@ -110,6 +130,11 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [hostOS, setHostOS] = useState<HostOS>('win32');
   const [adblockStats, setAdblockStats] = useState<AdBlockStats>(DEFAULT_ADBLOCK);
   const [authState, setAuthState] = useState<LewdZoneAuthState>({ isAuthenticated: false, user: null });
+  const libraryRef = useRef(library);
+  const authStateRef = useRef(authState);
+  const favoritesSyncRef = useRef({ running: false, pending: false });
+  libraryRef.current = library;
+  authStateRef.current = authState;
   const [discordUrl, setDiscordUrl] = useState<string>(LEWDZONE_DISCORD_URL);
   const [locked, setLocked] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -301,9 +326,140 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [notify]
   );
 
-  const toggleFavorite = useCallback(async (slug: string) => {
-    await window.lz.library.toggleFavorite(slug);
+  const refreshFavorites = useCallback(async () => {
+    const sync = favoritesSyncRef.current;
+    if (sync.running) {
+      sync.pending = true;
+      return;
+    }
+
+    sync.running = true;
+    try {
+      do {
+        sync.pending = false;
+        const account = authStateRef.current;
+        if (!account.isAuthenticated) {
+          setRemoteFavoriteGames([]);
+          return;
+        }
+        const accountId = account.user?.id;
+        const linkedGames = libraryRef.current.filter(
+          (game) => Number.isInteger(game.postId) && Number(game.postId) > 0
+        );
+        const remoteState =
+          linkedGames.length > 0
+            ? await window.lz.auth.getGameStates(linkedGames.map((game) => Number(game.postId)))
+            : { favorites: {}, shelves: {} };
+
+        for (const game of linkedGames) {
+          const currentAccount = authStateRef.current;
+          if (!currentAccount.isAuthenticated || currentAccount.user?.id !== accountId) return;
+          const remoteFavorite = Boolean(remoteState.favorites[Number(game.postId)]);
+          if (game.favorite && !remoteFavorite) {
+            const result = await window.lz.auth.toggleFavorite(Number(game.postId));
+            if (!result.isFavorited) {
+              throw new Error(`Could not sync "${game.title}" to LewdZone Favorites.`);
+            }
+          } else if (!game.favorite && remoteFavorite) {
+            const updated = await window.lz.library.toggleFavorite(game.slug);
+            if (!updated?.favorite) {
+              throw new Error(`Could not sync "${game.title}" to launcher Favorites.`);
+            }
+          }
+        }
+
+        const favorites = await window.lz.auth.getProfileCollection('favorites');
+        const currentAccount = authStateRef.current;
+        if (currentAccount.isAuthenticated && currentAccount.user?.id === accountId) {
+          setRemoteFavoriteGames(favorites);
+        }
+      } while (sync.pending);
+    } finally {
+      sync.running = false;
+    }
   }, []);
+
+  const favoriteSyncKey = useMemo(
+    () =>
+      library
+        .filter((game) => Number.isInteger(game.postId) && Number(game.postId) > 0)
+        .map((game) => `${game.slug}:${game.postId}:${Number(game.favorite)}`)
+        .sort()
+        .join('|'),
+    [library]
+  );
+  useEffect(() => {
+    if (!authState.isAuthenticated) {
+      setRemoteFavoriteGames([]);
+      return;
+    }
+    void refreshFavorites().catch((err) => {
+      notify(err instanceof Error ? err.message : 'Failed to sync Favorites.', 'danger');
+    });
+  }, [authState.isAuthenticated, authState.user?.id, favoriteSyncKey, refreshFavorites, notify]);
+
+  const toggleFavorite = useCallback(
+    async (slug: string, postId?: number): Promise<boolean> => {
+      const localGame = library.find((game) => game.slug === slug);
+      const candidateId = postId || localGame?.postId;
+      const gameId =
+        Number.isInteger(candidateId) && Number(candidateId) > 0 ? Number(candidateId) : undefined;
+
+      if (!authState.isAuthenticated) {
+        if (!localGame) {
+          throw new Error('Sign in to favorite games that are not installed.');
+        }
+        const updated = await window.lz.library.toggleFavorite(slug);
+        if (!updated) throw new Error('Could not update launcher Favorites.');
+        return updated.favorite;
+      }
+
+      if (!gameId && localGame) {
+        const updated = await window.lz.library.toggleFavorite(slug);
+        if (!updated) throw new Error('Could not update launcher Favorites.');
+        notify('This local game is not linked to a LewdZone account, so its Favorite stays on this device.', 'warning');
+        return updated.favorite;
+      }
+
+      let remoteFavorite = false;
+      if (gameId && gameId > 0) {
+        const state = await window.lz.auth.getGameStates([gameId]);
+        remoteFavorite = Boolean(state.favorites[gameId]);
+      }
+
+      const localFavorite = Boolean(localGame?.favorite);
+      const nextFavorite = !(localFavorite || remoteFavorite);
+      if (gameId && remoteFavorite !== nextFavorite) {
+        const updated = await window.lz.auth.toggleFavorite(gameId);
+        if (updated.isFavorited !== nextFavorite) {
+          throw new Error('LewdZone did not confirm the requested Favorites change.');
+        }
+      }
+      if (localGame && localFavorite !== nextFavorite) {
+        const updated = await window.lz.library.toggleFavorite(slug);
+        if (!updated || updated.favorite !== nextFavorite) {
+          throw new Error('Could not sync the launcher Favorite state.');
+        }
+      }
+      if (!gameId && !localGame) {
+        throw new Error('Could not find this game in your launcher or LewdZone account.');
+      }
+      if (gameId) {
+        try {
+          setRemoteFavoriteGames(await window.lz.auth.getProfileCollection('favorites'));
+        } catch (err) {
+          notify(
+            err instanceof Error
+              ? `Favorite updated, but the Favorites list could not refresh: ${err.message}`
+              : 'Favorite updated, but the Favorites list could not refresh.',
+            'warning'
+          );
+        }
+      }
+      return nextFavorite;
+    },
+    [authState.isAuthenticated, library, notify]
+  );
 
   const libraryBySlug = useMemo(() => {
     const map = new Map<string, LibraryGame>();
@@ -329,8 +485,11 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const refreshAuth = useCallback(async () => {
     const next = await window.lz.auth.refresh();
     setAuthState(next);
+    if (next.isAuthenticated && authState.isAuthenticated) {
+      await refreshFavorites();
+    }
     return next;
-  }, []);
+  }, [authState.isAuthenticated, refreshFavorites]);
 
   const loginWithCredentials = useCallback(
     async (usernameOrEmail: string, password: string) => {
@@ -373,6 +532,8 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     canGoBack: history.length > 1,
     library,
     libraryBySlug,
+    remoteFavoriteGames,
+    refreshFavorites,
     collections,
     catalogTags,
     refreshCatalogTags,

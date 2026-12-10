@@ -4,7 +4,6 @@ import {
   CheckCheck,
   Clock,
   ExternalLink,
-  Heart,
   Library,
   List,
   LogOut,
@@ -19,7 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import styles from './ProfilePage.module.scss';
 
-type ProfileTab = 'favorites' | 'library' | 'history' | 'lists' | 'notifications';
+type ProfileTab = 'library' | 'history' | 'lists' | 'notifications';
 
 export const ProfilePage: React.FC = () => {
   const {
@@ -30,7 +29,7 @@ export const ProfilePage: React.FC = () => {
     notify,
   } = useLauncher();
 
-  const [tab, setTab] = useState<ProfileTab>('favorites');
+  const [tab, setTab] = useState<ProfileTab>('library');
   const [games, setGames] = useState<GameSummary[]>([]);
   const [profileLists, setProfileLists] = useState<ProfileListItem[]>([]);
   const [notifications, setNotifications] = useState<LewdZoneNotification[]>([]);
@@ -75,8 +74,8 @@ export const ProfilePage: React.FC = () => {
           <h2>LewdZone Profile &amp; Cloud Sync</h2>
           <p>
             Sign in with your LewdZone account to unlock all community download mirrors (Pixeldrain,
-            Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), view your synced Favorites, Remote
-            Library, Play History, and LewdZone notifications.
+            Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), view your Remote Library, Play
+            History, Lists, and LewdZone notifications. Favorites are combined in My Library.
           </p>
 
           <form
@@ -173,12 +172,6 @@ export const ProfilePage: React.FC = () => {
       </section>
 
       <div className={styles.tabs}>
-        <button
-          className={`${styles.tabBtn} ${tab === 'favorites' ? styles.tabActive : ''}`}
-          onClick={() => setTab('favorites')}
-        >
-          <Heart size={14} /> Favorites
-        </button>
         <button
           className={`${styles.tabBtn} ${tab === 'library' ? styles.tabActive : ''}`}
           onClick={() => setTab('library')}
@@ -298,9 +291,9 @@ export const ProfilePage: React.FC = () => {
         )
       ) : games.length === 0 ? (
         <EmptyState
-          icon={<Heart size={22} />}
+          icon={tab === 'library' ? <Library size={22} /> : <Clock size={22} />}
           title={`No items in ${tab}`}
-          description="Games you favorite or track on LewdZone will appear here."
+          description="Games you track on LewdZone will appear here."
         />
       ) : (
         <div className={styles.grid}>

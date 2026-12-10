@@ -4,6 +4,8 @@ import type {
   CatalogResult,
   ExtraLink,
   GameDetail,
+  GameRequestItem,
+  GameRequestStatus,
   GameSummary,
   GameVersionEntry,
   MirrorLink,
@@ -521,6 +523,53 @@ export function parseProfileCollectionHtml(html: string): GameSummary[] {
   }
 
   return games;
+}
+
+export function parseGameRequestsHtml(
+  html: string,
+  status: GameRequestStatus = 'open'
+): GameRequestItem[] {
+  const $ = cheerio.load(html);
+  const requests: GameRequestItem[] = [];
+  const seen = new Set<number>();
+
+  $('main li').each((_, el) => {
+    const $item = $(el);
+    const $link = $item.find('a[href^="/requests/"]').first();
+    const href = $link.attr('href') || '';
+    const id = Number(href.match(/^\/requests\/(\d+)\/?$/)?.[1]);
+    const title = cleanText($link.text());
+    if (!Number.isInteger(id) || id <= 0 || !title || seen.has(id)) return;
+
+    const requestType = cleanText($link.parent().find('span').first().text());
+    const spans = $item.find('span').map((__, span) => cleanText($(span).text())).get();
+    const versionLabel = spans.find((text) => /^On the site:/i.test(text));
+    const authorLabel = spans.find((text) => text.includes('·') && !/^On the site:/i.test(text));
+    const voteLabel = $item.find('button[aria-label*="vote"]').first().attr('aria-label') || '';
+    const voteMatch = voteLabel.match(/^([\d,]+)\s+votes?/i);
+    const votes = voteMatch
+      ? Number(voteMatch[1].replace(/,/g, ''))
+      : Number($item.find('button span').first().text()) || 0;
+    const coverUrl = resolveLewdZoneUrl($item.find('img').first().attr('src'));
+
+    seen.add(id);
+    requests.push({
+      id,
+      title,
+      requestType: requestType || 'Game request',
+      currentVersion: versionLabel?.replace(/^On the site:\s*/i, ''),
+      requester: authorLabel?.split('·')[0].trim(),
+      requestedAt: authorLabel?.split('·').slice(1).join('·').trim(),
+      votes: Number.isFinite(votes) ? votes : 0,
+      coverUrl: coverUrl || undefined,
+      url: resolveLewdZoneUrl(href),
+      status,
+      voted: false,
+      ownRequest: false,
+    });
+  });
+
+  return requests;
 }
 
 export function parseProfileListsHtml(html: string): ProfileListItem[] {

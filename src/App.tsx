@@ -7,6 +7,7 @@ import { CatalogPage } from '@/pages/CatalogPage';
 import { GameDetailPage } from '@/pages/GameDetailPage';
 import { LibraryPage } from '@/pages/LibraryPage';
 import { DownloadsPage } from '@/pages/DownloadsPage';
+import { RequestsPage } from '@/pages/RequestsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { PrivacyLockOverlay } from '@/components/PrivacyLockOverlay';
@@ -27,6 +28,8 @@ const AppShell: React.FC = () => {
         return <LibraryPage />;
       case 'downloads':
         return <DownloadsPage />;
+      case 'requests':
+        return <RequestsPage />;
       case 'profile':
         return <ProfilePage />;
       case 'settings':

@@ -3,6 +3,12 @@ import fsp from 'fs/promises';
 import path from 'path';
 import type {
   GameCommentSubmission,
+  GameRequestItem,
+  GameRequestStatus,
+  GameRequestUserState,
+  GameRequestVoteResult,
+  GameReviewSubmission,
+  GameReviewSummary,
   GameSummary,
   LewdZoneAuthState,
   LewdZoneGameUserState,
@@ -12,6 +18,7 @@ import type {
 } from '../../shared/types';
 import {
   LEWDZONE_BASE_URL,
+  parseGameRequestsHtml,
   parseProfileCollectionHtml,
   parseProfileListsHtml,
 } from '../../shared/lewdzoneParser';
@@ -440,6 +447,161 @@ export async function submitGameComment(
     held: Boolean(json.held),
     message: json.message,
     commentId: Number.isInteger(commentId) && commentId > 0 ? commentId : undefined,
+  };
+}
+
+export async function fetchGameReviews(gameId: number): Promise<GameReviewSummary> {
+  if (!Number.isInteger(gameId) || gameId <= 0) {
+    throw new Error('A valid game is required to load reviews.');
+  }
+  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/api/games/${gameId}/reviews`, {
+    headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+  });
+  if (!res.ok) {
+    throw new Error(`Could not load LewdZone reviews (HTTP ${res.status}).`);
+  }
+  const json = (await res.json()) as {
+    overview?: { average?: number; totalCount?: number };
+    reviewCount?: number;
+    userRating?: number | null;
+  };
+  const rating = Number(json.userRating);
+  return {
+    average: Number(json.overview?.average || 0),
+    totalCount: Number(json.overview?.totalCount || 0),
+    reviewCount: Number(json.reviewCount || 0),
+    userRating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null,
+  };
+}
+
+export async function fetchGameRequests(
+  status: GameRequestStatus,
+  sort: 'votes' | 'new' = 'votes'
+): Promise<GameRequestItem[]> {
+  if (!['open', 'accepted', 'done', 'closed'].includes(status)) {
+    throw new Error('Choose a valid request status.');
+  }
+  const query = new URLSearchParams();
+  if (status !== 'open') query.set('status', status);
+  if (sort === 'new') query.set('sort', 'new');
+  const suffix = query.toString();
+  const res = await fetchWithLzSession(
+    `${LEWDZONE_BASE_URL}/requests/${suffix ? `?${suffix}` : ''}`,
+    {
+      headers: {
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Cache-Control': 'no-cache',
+      },
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Could not load LewdZone requests (HTTP ${res.status}).`);
+  }
+  return parseGameRequestsHtml(await res.text(), status);
+}
+
+export async function fetchRequestUserState(requestIds: number[]): Promise<GameRequestUserState> {
+  const ids = [...new Set(requestIds.filter((id) => Number.isInteger(id) && id > 0))];
+  if (!cachedState.isAuthenticated) {
+    return { signedIn: false, voted: [], mine: [] };
+  }
+  if (ids.length === 0) {
+    return { signedIn: true, voted: [], mine: [] };
+  }
+  const res = await fetchWithLzSession(
+    `${LEWDZONE_BASE_URL}/api/requests/me?ids=${encodeURIComponent(ids.join(','))}`,
+    { headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' } }
+  );
+  if (!res.ok) {
+    throw new Error(`Could not load request vote state (HTTP ${res.status}).`);
+  }
+  const json = (await res.json()) as {
+    signedIn?: boolean;
+    voted?: number[];
+    mine?: number[];
+  };
+  return {
+    signedIn: Boolean(json.signedIn),
+    voted: (json.voted || []).filter((id) => Number.isInteger(id) && id > 0),
+    mine: (json.mine || []).filter((id) => Number.isInteger(id) && id > 0),
+  };
+}
+
+export async function voteForGameRequest(requestId: number): Promise<GameRequestVoteResult> {
+  if (!cachedState.isAuthenticated) {
+    throw new Error('Sign in to your LewdZone account to vote for requests.');
+  }
+  if (!Number.isInteger(requestId) || requestId <= 0) {
+    throw new Error('A valid request is required to vote.');
+  }
+  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/api/requests/${requestId}/vote`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Origin: LEWDZONE_BASE_URL,
+    },
+    body: JSON.stringify({}),
+  });
+  const json = (await res.json()) as { error?: string; message?: string; voted?: boolean; votes?: number };
+  if (!res.ok) {
+    throw new Error(json.message || json.error || `Request vote failed (HTTP ${res.status}).`);
+  }
+  const votes = Number(json.votes);
+  if (typeof json.voted !== 'boolean' || !Number.isInteger(votes) || votes < 0) {
+    throw new Error('LewdZone returned an invalid request vote result.');
+  }
+  return { voted: json.voted, votes };
+}
+
+export async function submitGameReview(
+  gameId: number,
+  score: number,
+  review?: string
+): Promise<GameReviewSubmission> {
+  if (!cachedState.isAuthenticated) {
+    throw new Error('Sign in to your LewdZone account to rate or review this game.');
+  }
+  if (!Number.isInteger(gameId) || gameId <= 0) {
+    throw new Error('A valid game is required to submit a review.');
+  }
+  if (!Number.isInteger(score) || score < 1 || score > 5) {
+    throw new Error('Choose a rating from 1 to 5 stars.');
+  }
+
+  const payload: { score: number; review?: string } = { score };
+  const cleanReview = review?.trim();
+  if (cleanReview) payload.review = cleanReview;
+  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/api/games/${gameId}/reviews`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Origin: LEWDZONE_BASE_URL,
+    },
+    body: JSON.stringify(payload),
+  });
+  const json = (await res.json()) as {
+    code?: string;
+    error?: string;
+    message?: string;
+    userRating?: number;
+  };
+  if (!res.ok) {
+    const errorCode = json.code || json.error;
+    if (res.status === 403 && errorCode === 'username_required') {
+      throw new Error('Set a username on your LewdZone account before submitting a review.');
+    }
+    throw new Error(json.message || json.error || `Review submission failed (HTTP ${res.status}).`);
+  }
+
+  const responseRating = Number(json.userRating);
+  return {
+    userRating:
+      Number.isInteger(responseRating) && responseRating >= 1 && responseRating <= 5
+        ? responseRating
+        : score,
+    message: json.message,
   };
 }
 

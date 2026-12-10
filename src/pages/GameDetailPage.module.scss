@@ -212,6 +212,54 @@
   font-size: 13px;
 }
 
+.reviewSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  color: $text-secondary;
+  font-size: 12.5px;
+}
+
+.reviewError {
+  color: $danger;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+
+.reviewForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ratingStars {
+  display: flex;
+  gap: 4px;
+}
+
+.ratingStar {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: $text-muted;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.ratingStarActive {
+  color: $warning;
+
+  svg {
+    fill: currentColor;
+  }
+}
+
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));

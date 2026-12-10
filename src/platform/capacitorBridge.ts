@@ -572,6 +572,20 @@ export function installCapacitorBridge(): void {
       submitGameComment: async () => {
         throw new Error('LewdZone comments are currently supported on Desktop.');
       },
+      getGameReviews: async () => ({
+        average: 0,
+        totalCount: 0,
+        reviewCount: 0,
+        userRating: null,
+      }),
+      submitGameReview: async () => {
+        throw new Error('LewdZone reviews are currently supported on Desktop.');
+      },
+      getRequests: async () => [],
+      getRequestUserState: async () => ({ signedIn: false, voted: [], mine: [] }),
+      voteForRequest: async () => {
+        throw new Error('LewdZone request voting is currently supported on Desktop.');
+      },
       getNotifications: async () => ({ notifications: [], unreadCount: 0 }),
       markNotificationsRead: async () => undefined,
       reportBrokenLink: async () => ({

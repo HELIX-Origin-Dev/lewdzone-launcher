@@ -348,6 +348,34 @@ export interface ProfileListItem {
   isAutomatic: boolean;
 }
 
+export type GameRequestStatus = 'open' | 'accepted' | 'done' | 'closed';
+
+export interface GameRequestItem {
+  id: number;
+  title: string;
+  requestType: string;
+  currentVersion?: string;
+  requester?: string;
+  requestedAt?: string;
+  votes: number;
+  coverUrl?: string;
+  url: string;
+  status: GameRequestStatus;
+  voted: boolean;
+  ownRequest: boolean;
+}
+
+export interface GameRequestUserState {
+  signedIn: boolean;
+  voted: number[];
+  mine: number[];
+}
+
+export interface GameRequestVoteResult {
+  voted: boolean;
+  votes: number;
+}
+
 export interface GameCommentItem {
   id: number;
   body: string;
@@ -362,6 +390,18 @@ export interface GameCommentSubmission {
   held: boolean;
   message?: string;
   commentId?: number;
+}
+
+export interface GameReviewSummary {
+  average: number;
+  totalCount: number;
+  reviewCount: number;
+  userRating: number | null;
+}
+
+export interface GameReviewSubmission {
+  userRating: number;
+  message?: string;
 }
 
 export interface GameStatsSummary {
@@ -409,6 +449,15 @@ export interface LZLauncherAPI {
     getProfileCollection: (kind: 'favorites' | 'library' | 'history') => Promise<GameSummary[]>;
     getProfileLists: () => Promise<ProfileListItem[]>;
     submitGameComment: (gameId: number, body: string) => Promise<GameCommentSubmission>;
+    getGameReviews: (gameId: number) => Promise<GameReviewSummary>;
+    submitGameReview: (
+      gameId: number,
+      score: number,
+      review?: string
+    ) => Promise<GameReviewSubmission>;
+    getRequests: (status: GameRequestStatus, sort?: 'votes' | 'new') => Promise<GameRequestItem[]>;
+    getRequestUserState: (requestIds: number[]) => Promise<GameRequestUserState>;
+    voteForRequest: (requestId: number) => Promise<GameRequestVoteResult>;
     getNotifications: (limit?: number) => Promise<{ notifications: LewdZoneNotification[]; unreadCount: number }>;
     markNotificationsRead: () => Promise<void>;
     reportBrokenLink: (payload: {

@@ -15,8 +15,15 @@ import {
   Square,
   Star,
 } from 'lucide-react';
-import type { GameCommentItem, GameDetail, GameStatsSummary, MirrorPlatform } from '@shared/types';
+import type {
+  GameCommentItem,
+  GameDetail,
+  GameReviewSummary,
+  GameStatsSummary,
+  MirrorPlatform,
+} from '@shared/types';
 import { getGameStateTone, getPlatformLabel } from '@shared/format';
+import { LEWDZONE_BASE_URL } from '@shared/lewdzoneParser';
 import { useLauncher } from '@/context/LauncherContext';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -64,6 +71,11 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
   const [commentsTotal, setCommentsTotal] = useState(0);
   const [commentDraft, setCommentDraft] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
+  const [reviewSummary, setReviewSummary] = useState<GameReviewSummary | null>(null);
+  const [ratingScore, setRatingScore] = useState(0);
+  const [reviewDraft, setReviewDraft] = useState('');
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Link is dead / 404');
   const [reportHost, setReportHost] = useState('');
@@ -103,6 +115,21 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
             setComments([]);
             setCommentsTotal(0);
           });
+        window.lz.auth
+          .getGameReviews(detail.postId)
+          .then((summary) => {
+            setReviewSummary(summary);
+            setRatingScore(summary.userRating || 0);
+            setReviewError(null);
+          })
+          .catch((err) => {
+            setReviewSummary(null);
+            setReviewError(err instanceof Error ? err.message : 'Could not load rating details.');
+          });
+      } else {
+        setReviewSummary(null);
+        setRatingScore(0);
+        setReviewError(null);
       }
       if (detail.postId > 0 && authState.isAuthenticated) {
         window.lz.auth
@@ -161,6 +188,53 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
     }
   };
 
+  const submitReview = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!game || reviewBusy || ratingScore < 1 || ratingScore > 5) return;
+    if (!authState.isAuthenticated) {
+      notify('Sign in with your LewdZone username and password to rate or review this game.', 'info');
+      navigate('profile');
+      return;
+    }
+
+    setReviewBusy(true);
+    try {
+      const result = await window.lz.auth.submitGameReview(
+        game.postId,
+        ratingScore,
+        reviewDraft.trim() || undefined
+      );
+      setRatingScore(result.userRating);
+      setReviewDraft('');
+      setReviewSummary((current) =>
+        current
+          ? {
+              ...current,
+              userRating: result.userRating,
+              totalCount: current.userRating === null ? current.totalCount + 1 : current.totalCount,
+            }
+          : current
+      );
+      notify(result.message || 'Your rating was saved.', 'success');
+      try {
+        const refreshed = await window.lz.auth.getGameReviews(game.postId);
+        setReviewSummary(refreshed);
+        setRatingScore(refreshed.userRating || result.userRating);
+        setReviewError(null);
+      } catch (err) {
+        setReviewError(
+          err instanceof Error
+            ? `Rating saved, but the updated summary could not be loaded: ${err.message}`
+            : 'Rating saved, but the updated summary could not be loaded.'
+        );
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to submit your rating.', 'danger');
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <EmptyState
@@ -200,6 +274,16 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
     ...new Set(game.mirrors.filter((m) => m.tier !== 'dead').map((m) => m.platform)),
   ];
   const hasDownloadMirrors = availablePlatforms.length > 0;
+  const versionOptions = [...(game.versions || [])].sort(
+    (a, b) => Number(Boolean(b.latest)) - Number(Boolean(a.latest))
+  );
+  const activeVersion =
+    versionOptions.find((version) =>
+      selectedVer
+        ? version.label.replace(/^v\.?\s*/i, '') === selectedVer
+        : Boolean(version.latest)
+    ) || versionOptions[0];
+  const displayedTags = game.tags.slice(0, 6);
 
   return (
     <div className={styles.page}>
@@ -262,18 +346,6 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
                 >
                   <FolderOpen size={15} /> Folder
                 </Button>
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={() => toggleFavorite(game.slug)}
-                  title="Toggle Favorite"
-                >
-                  <Heart
-                    size={15}
-                    fill={installed.favorite ? 'var(--lz-accent)' : 'none'}
-                    color={installed.favorite ? 'var(--lz-accent)' : 'currentColor'}
-                  />
-                </Button>
               </>
             ) : null}
 
@@ -316,41 +388,35 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
               </>
             ) : null}
 
-            {game.postId > 0 && (
+            {(game.postId > 0 || installed) && (
               <Button
                 variant="secondary"
                 size="lg"
                 onClick={async () => {
-                  if (!authState.isAuthenticated) {
-                    notify('Sign in with your LewdZone username and password to sync favorites.', 'info');
+                  if (!authState.isAuthenticated && !installed) {
+                    notify('Sign in with your LewdZone username and password to favorite this game.', 'info');
                     navigate('profile');
                     return;
                   }
                   try {
-                    const res = await window.lz.auth.toggleFavorite(game.postId);
-                    setRemoteFav(res.isFavorited);
+                    const nextFavorite = await toggleFavorite(game.slug, game.postId);
+                    setRemoteFav(authState.isAuthenticated && nextFavorite);
                     notify(
-                      res.isFavorited ? 'Saved to LewdZone favorites' : 'Removed from LewdZone favorites',
+                      nextFavorite ? 'Added to Favorites' : 'Removed from Favorites',
                       'success'
                     );
-                  } catch (err: any) {
-                    notify(err?.message || 'Failed to update LewdZone favorite', 'danger');
+                  } catch (err) {
+                    notify(err instanceof Error ? err.message : 'Failed to update Favorites.', 'danger');
                   }
                 }}
-                title={
-                  authState.isAuthenticated
-                    ? remoteFav
-                      ? 'Remove from LewdZone Profile Favorites'
-                      : 'Add to LewdZone Profile Favorites'
-                    : 'Sign in to save to LewdZone Favorites'
-                }
+                title={(Boolean(installed?.favorite) || remoteFav) ? 'Remove from Favorites' : 'Add to Favorites'}
               >
                 <Heart
                   size={15}
-                  fill={remoteFav ? 'var(--lz-accent)' : 'none'}
-                  color={remoteFav ? 'var(--lz-accent)' : 'currentColor'}
+                  fill={Boolean(installed?.favorite) || remoteFav ? 'var(--lz-accent)' : 'none'}
+                  color={Boolean(installed?.favorite) || remoteFav ? 'var(--lz-accent)' : 'currentColor'}
                 />
-                <span>{remoteFav ? 'Favorited' : 'LZ Favorite'}</span>
+                <span>{Boolean(installed?.favorite) || remoteFav ? 'Favorited' : 'Favorite'}</span>
               </Button>
             )}
 
@@ -404,37 +470,6 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
             </section>
           )}
 
-          {game.versions && game.versions.length > 1 && (
-            <section className={styles.panel}>
-              <h2>Available Versions ({game.versions.length})</h2>
-              <div className={styles.tagsWrap}>
-                {game.versions.map((v) => {
-                  const cleanVer = v.label.replace(/^v\.?\s*/i, '');
-                  const isActive = v.latest ? !selectedVer : selectedVer === cleanVer;
-                  return (
-                    <button
-                      key={`${v.label}-${v.href}`}
-                      className={styles.tagChip}
-                      style={
-                        isActive
-                          ? { borderColor: 'var(--lz-accent)', color: '#fff', fontWeight: 700 }
-                          : undefined
-                      }
-                      onClick={() => {
-                        const nextVer = v.latest ? undefined : cleanVer;
-                        setSelectedVer(nextVer);
-                        void load(false, nextVer, v.id);
-                      }}
-                    >
-                      {v.label}
-                      {v.date ? ` · ${v.date}` : ''}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
           {game.screenshots.length > 0 && (
             <section className={styles.panel}>
               <h2>Screenshots ({game.screenshots.length})</h2>
@@ -475,27 +510,108 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
           {game.postId > 0 && (
             <section className={styles.panel}>
               <h2>
+                <Star size={16} /> Rate &amp; Review
+              </h2>
+              <div className={styles.reviewSummary}>
+                {reviewSummary ? (
+                  <span>
+                    {reviewSummary.totalCount > 0
+                      ? `${reviewSummary.average.toFixed(2)}/5 · ${reviewSummary.totalCount.toLocaleString()} ratings`
+                      : 'No ratings yet'}
+                    {reviewSummary.userRating !== null ? ` · Your rating: ${reviewSummary.userRating}/5` : ''}
+                  </span>
+                ) : !reviewError ? (
+                  <span>Loading rating details...</span>
+                ) : null}
+              </div>
+              {reviewError && <p className={styles.reviewError}>{reviewError}</p>}
+              {authState.isAuthenticated ? (
+                <form className={styles.reviewForm} onSubmit={submitReview}>
+                  <div className={styles.ratingControls}>
+                    <div className={styles.ratingStars} role="radiogroup" aria-label="Your rating">
+                      {[1, 2, 3, 4, 5].map((score) => (
+                        <button
+                          key={score}
+                          type="button"
+                          role="radio"
+                          aria-checked={ratingScore === score}
+                          aria-label={`${score} star${score === 1 ? '' : 's'}`}
+                          className={`${styles.ratingStar} ${ratingScore >= score ? styles.ratingStarActive : ''}`}
+                          onClick={() => setRatingScore(score)}
+                          disabled={reviewBusy}
+                        >
+                          <Star size={18} />
+                        </button>
+                      ))}
+                    </div>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={reviewBusy || ratingScore < 1}
+                    >
+                      {reviewBusy ? 'Saving...' : 'Rate'}
+                    </Button>
+                  </div>
+                  <details className={styles.reviewOptional}>
+                    <summary>Write an optional review</summary>
+                    <textarea
+                      className={`${styles.commentInput} ${styles.reviewText}`}
+                      aria-label="Optional written review"
+                      placeholder="Share a few thoughts..."
+                      rows={2}
+                      value={reviewDraft}
+                      onChange={(event) => setReviewDraft(event.target.value)}
+                      disabled={reviewBusy}
+                    />
+                  </details>
+                </form>
+              ) : (
+                <div className={styles.commentSignIn}>
+                  <span>Sign in to rate or review this game.</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      notify('Sign in with your LewdZone username and password to rate or review.', 'info');
+                      navigate('profile');
+                    }}
+                  >
+                    Sign In
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {game.postId > 0 && (
+            <section className={styles.panel}>
+              <h2>
                 <MessageSquare size={16} /> Community Comments ({commentsTotal})
               </h2>
               {authState.isAuthenticated ? (
-                <form className={styles.commentForm} onSubmit={submitComment}>
-                  <textarea
-                    className={styles.commentInput}
-                    aria-label="Write a comment"
-                    placeholder="Share your thoughts about this game..."
-                    value={commentDraft}
-                    onChange={(event) => setCommentDraft(event.target.value)}
-                    disabled={commentBusy}
-                  />
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    disabled={commentBusy || !commentDraft.trim()}
-                  >
-                    {commentBusy ? 'Posting...' : 'Post Comment'}
-                  </Button>
-                </form>
+                <details className={styles.commentDisclosure}>
+                  <summary>Add a comment</summary>
+                  <form className={styles.commentForm} onSubmit={submitComment}>
+                    <textarea
+                      className={styles.commentInput}
+                      aria-label="Write a comment"
+                      placeholder="Write a comment..."
+                      rows={3}
+                      value={commentDraft}
+                      onChange={(event) => setCommentDraft(event.target.value)}
+                      disabled={commentBusy}
+                    />
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={commentBusy || !commentDraft.trim()}
+                    >
+                      {commentBusy ? 'Posting...' : 'Post'}
+                    </Button>
+                  </form>
+                </details>
               ) : (
                 <div className={styles.commentSignIn}>
                   <span>Sign in to join the conversation.</span>
@@ -513,7 +629,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
               )}
               {comments.length > 0 ? (
                 <div className={styles.commentList}>
-                  {comments.slice(0, 6).map((c) => (
+                  {comments.slice(0, 3).map((c) => (
                     <div key={c.id} className={styles.commentItem}>
                       <div className={styles.commentMeta}>
                         <strong>{c.username}</strong>
@@ -551,7 +667,31 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
             <div className={styles.metaList}>
               <div className={styles.metaRow}>
                 <span>Version</span>
-                <span>{game.version || '—'}</span>
+                {versionOptions.length > 1 && activeVersion ? (
+                  <select
+                    className={styles.versionSelect}
+                    value={activeVersion.label}
+                    aria-label="Game version"
+                    onChange={(event) => {
+                      const version = versionOptions.find((item) => item.label === event.target.value);
+                      if (!version) return;
+                      const nextVer = version.latest
+                        ? undefined
+                        : version.label.replace(/^v\.?\s*/i, '');
+                      setSelectedVer(nextVer);
+                      void load(false, nextVer, version.id);
+                    }}
+                  >
+                    {versionOptions.map((version) => (
+                      <option key={`${version.label}-${version.href}`} value={version.label}>
+                        {version.label.replace(/^v\.?\s*/i, '')}
+                        {version.latest ? ' (Latest)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span>{selectedVer || game.version || '—'}</span>
+                )}
               </div>
               <div className={styles.metaRow}>
                 <span>Status</span>
@@ -590,11 +730,11 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
             </div>
           </section>
 
-          {game.tags.length > 0 && (
+          {displayedTags.length > 0 && (
             <section className={styles.panel}>
               <h2>Genres &amp; Tags</h2>
               <div className={styles.tagsWrap}>
-                {game.tags.map((t) => (
+                {displayedTags.map((t) => (
                   <button
                     key={t.slug}
                     className={styles.tagChip}
@@ -675,6 +815,30 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
               >
                 <ExternalLink size={13} /> Open on LewdZone
               </Button>
+              <div className={styles.forumLinks}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    window.lz.window.openExternal(
+                      `${LEWDZONE_BASE_URL}/forum/game/${encodeURIComponent(game.slug)}/discussions/`
+                    )
+                  }
+                >
+                  Discussions <ExternalLink size={12} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    window.lz.window.openExternal(
+                      `${LEWDZONE_BASE_URL}/forum/game/${encodeURIComponent(game.slug)}/help/`
+                    )
+                  }
+                >
+                  Help Forum <ExternalLink size={12} />
+                </Button>
+              </div>
               <Button
                 variant="ghost"
                 size="sm"

@@ -36,9 +36,12 @@ import {
   searchQuick,
 } from './services/lewdzoneClient';
 import {
+  fetchGameRequests,
+  fetchGameReviews,
   fetchNotifications,
   fetchProfileCollection,
   fetchProfileLists,
+  fetchRequestUserState,
   fetchRemoteGameStates,
   getAuthState,
   loginWithCredentials,
@@ -48,8 +51,10 @@ import {
   refreshAuthState,
   setAuthServiceContext,
   submitGameComment,
+  submitGameReview,
   submitBrokenLinkReport,
   toggleRemoteFavorite,
+  voteForGameRequest,
 } from './services/authService';
 import { USER_AGENT } from './services/httpUtils';
 import {
@@ -418,6 +423,23 @@ function registerIpcHandlers(): void {
     if (!result.held) clearGameCommentsCache(gameId);
     return result;
   });
+  ipcMain.handle('auth:getGameReviews', (_e, gameId: number) => fetchGameReviews(gameId));
+  ipcMain.handle(
+    'auth:submitGameReview',
+    (_e, gameId: number, score: number, review?: string) =>
+      submitGameReview(gameId, score, review)
+  );
+  ipcMain.handle(
+    'auth:getRequests',
+    (_e, status: 'open' | 'accepted' | 'done' | 'closed', sort?: 'votes' | 'new') =>
+      fetchGameRequests(status, sort)
+  );
+  ipcMain.handle('auth:getRequestUserState', (_e, ids: number[]) =>
+    fetchRequestUserState(ids || [])
+  );
+  ipcMain.handle('auth:voteForRequest', (_e, requestId: number) =>
+    voteForGameRequest(requestId)
+  );
   ipcMain.handle('auth:getNotifications', (_e, limit?: number) => fetchNotifications(limit));
   ipcMain.handle('auth:markNotificationsRead', () => markNotificationsRead());
   ipcMain.handle(

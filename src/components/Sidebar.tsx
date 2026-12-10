@@ -5,6 +5,7 @@ import {
   Flame,
   Gamepad2,
   Grid2x2,
+  Inbox,
   LogIn,
   Settings,
   Sparkles,
@@ -147,6 +148,15 @@ export const Sidebar: React.FC = () => {
         <div className={styles.communityWrap}>
           <DiscordButton variant="sidebar" size="sm" label="LewdZone Discord" />
         </div>
+        <button
+          className={`${styles.navItem} ${view === 'requests' ? styles.active : ''}`}
+          onClick={() => navigate('requests')}
+        >
+          <span className={styles.navItemLeft}>
+            <Inbox size={16} />
+            <span>Game Requests</span>
+          </span>
+        </button>
         <button
           className={`${styles.navItem} ${view === 'profile' ? styles.active : ''}`}
           onClick={() => navigate('profile')}

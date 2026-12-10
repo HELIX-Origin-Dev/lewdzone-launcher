@@ -58,6 +58,14 @@ const api: LZLauncherAPI = {
     getProfileLists: () => ipcRenderer.invoke('auth:getProfileLists'),
     submitGameComment: (gameId: number, body: string) =>
       ipcRenderer.invoke('auth:submitGameComment', gameId, body),
+    getGameReviews: (gameId: number) => ipcRenderer.invoke('auth:getGameReviews', gameId),
+    submitGameReview: (gameId: number, score: number, review?: string) =>
+      ipcRenderer.invoke('auth:submitGameReview', gameId, score, review),
+    getRequests: (status: 'open' | 'accepted' | 'done' | 'closed', sort?: 'votes' | 'new') =>
+      ipcRenderer.invoke('auth:getRequests', status, sort),
+    getRequestUserState: (requestIds: number[]) =>
+      ipcRenderer.invoke('auth:getRequestUserState', requestIds),
+    voteForRequest: (requestId: number) => ipcRenderer.invoke('auth:voteForRequest', requestId),
     getNotifications: (limit?: number) => ipcRenderer.invoke('auth:getNotifications', limit),
     markNotificationsRead: () => ipcRenderer.invoke('auth:markNotificationsRead'),
     reportBrokenLink: (payload) => ipcRenderer.invoke('auth:reportBrokenLink', payload),

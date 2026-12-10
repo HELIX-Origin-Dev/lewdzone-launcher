@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatPlaytime, formatShortDate, getPlatformLabel } from '@shared/format';
 import { useLauncher } from '@/context/LauncherContext';
+import { GameCard } from '@/components/GameCard';
 import { Button } from '@/components/ui/Button';
 import { CoverOverlayBadges } from '@/components/ui/CoverOverlayBadges';
 import { Modal } from '@/components/ui/Modal';
@@ -29,6 +30,8 @@ import styles from './LibraryPage.module.scss';
 export const LibraryPage: React.FC = () => {
   const {
     library,
+    remoteFavoriteGames,
+    refreshFavorites,
     collections,
     runningSlugs,
     settings,
@@ -38,6 +41,7 @@ export const LibraryPage: React.FC = () => {
     launchGame,
     stopGame,
     toggleFavorite,
+    authState,
     notify,
   } = useLauncher();
 
@@ -74,6 +78,21 @@ export const LibraryPage: React.FC = () => {
       );
     });
   }, [library, filterText, selectedCollection]);
+
+  const remoteOnlyFavoriteGames = useMemo(() => {
+    if (selectedCollection !== 'favorites') return [];
+    const q = filterText.trim().toLowerCase();
+    return remoteFavoriteGames.filter((game) => {
+      if (library.some((installed) => installed.slug === game.slug && installed.favorite)) return false;
+      return !q || game.title.toLowerCase().includes(q) || game.developer.toLowerCase().includes(q);
+    });
+  }, [library, filterText, remoteFavoriteGames, selectedCollection]);
+
+  const favoriteCount =
+    library.filter((game) => game.favorite).length +
+    remoteFavoriteGames.filter(
+      (remote) => !library.some((installed) => installed.slug === remote.slug && installed.favorite)
+    ).length;
 
   const propsGame = useMemo(
     () => (propsSlug ? library.find((g) => g.slug === propsSlug) || null : null),
@@ -185,7 +204,7 @@ export const LibraryPage: React.FC = () => {
         </div>
       </div>
 
-      {library.length > 0 && (
+      {(library.length > 0 || remoteFavoriteGames.length > 0) && (
         <>
           <div className={styles.collectionsBar}>
             <button
@@ -196,9 +215,16 @@ export const LibraryPage: React.FC = () => {
             </button>
             <button
               className={`${styles.colPill} ${selectedCollection === 'favorites' ? styles.colPillActive : ''}`}
-              onClick={() => setSelectedCollection('favorites')}
+              onClick={() => {
+                setSelectedCollection('favorites');
+                if (authState.isAuthenticated) {
+                  void refreshFavorites().catch((err) =>
+                    notify(err instanceof Error ? err.message : 'Failed to sync Favorites.', 'danger')
+                  );
+                }
+              }}
             >
-              <Heart size={12} /> Favorites ({library.filter((g) => g.favorite).length})
+              <Heart size={12} /> Favorites ({favoriteCount})
             </button>
             {collections.map((col) => {
               const count = library.filter((g) => (g.collections || []).includes(col.id)).length;
@@ -252,7 +278,7 @@ export const LibraryPage: React.FC = () => {
           <div className={styles.toolbar}>
             <input
               className={styles.searchInput}
-              placeholder="Filter your installed games..."
+              placeholder="Filter games..."
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
             />
@@ -260,7 +286,8 @@ export const LibraryPage: React.FC = () => {
         </>
       )}
 
-      {library.length === 0 ? (
+      {library.length === 0 &&
+      !(selectedCollection === 'favorites' && remoteOnlyFavoriteGames.length > 0) ? (
         <EmptyState
           icon={<Gamepad2 size={24} />}
           title="Your Library is empty"
@@ -391,6 +418,9 @@ export const LibraryPage: React.FC = () => {
               </article>
             );
           })}
+          {remoteOnlyFavoriteGames.map((game) => (
+            <GameCard key={game.slug} game={game} listMode={isList} />
+          ))}
         </div>
       )}
 
