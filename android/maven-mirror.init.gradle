@@ -1,0 +1,22 @@
+// Prepend Google's official GCS Maven Central mirror before repo.maven.apache.org
+// to avoid HTTP 429 Too Many Requests rate limiting on shared CI runners (GitHub Actions),
+// while preserving mavenCentral() as a fallback.
+def gcsMirror = "https://maven-central.storage-download.googleapis.com/maven2"
+
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        google()
+        maven { url = uri(gcsMirror) }
+    }
+}
+
+gradle.beforeProject { proj ->
+    proj.buildscript.repositories {
+        google()
+        maven { url = uri(gcsMirror) }
+    }
+    proj.repositories {
+        google()
+        maven { url = uri(gcsMirror) }
+    }
+}

@@ -68,11 +68,31 @@ export async function buildAndroidApk(variant = 'debug') {
   }
 
   const task = variant === 'release' ? 'assembleRelease' : 'assembleDebug';
-  await runCommand(gradlew, [task], {
-    cwd: ANDROID_DIR,
-    shell: IS_WIN,
-    label: `Gradle ${task} (Android APK)`,
-  });
+  const initScript = path.join(ANDROID_DIR, 'maven-mirror.init.gradle');
+  const gradleArgs = [];
+  if (fs.existsSync(initScript)) {
+    gradleArgs.push('--init-script', initScript);
+  }
+  if (process.env.CI === 'true') {
+    gradleArgs.push('--no-daemon', '--max-workers=2');
+  }
+  gradleArgs.push(task);
+
+  try {
+    await runCommand(gradlew, gradleArgs, {
+      cwd: ANDROID_DIR,
+      shell: IS_WIN,
+      label: `Gradle ${task} (Android APK)`,
+    });
+  } catch (err) {
+    log.warn(`Gradle ${task} failed once (${err?.message || err}); retrying in 15s...`);
+    await new Promise((r) => setTimeout(r, 15000));
+    await runCommand(gradlew, gradleArgs, {
+      cwd: ANDROID_DIR,
+      shell: IS_WIN,
+      label: `Gradle ${task} Retry (Android APK)`,
+    });
+  }
 
   const apkDir = path.join(ANDROID_DIR, 'app', 'build', 'outputs', 'apk', variant);
   const apkFiles = fs.existsSync(apkDir)
