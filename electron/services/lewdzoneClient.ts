@@ -127,9 +127,10 @@ export async function getDynamicCatalogTags(forceRefresh = false): Promise<TagIt
     if (hit) return hit;
 
     const file = tagsCacheFile();
-    if (file && fs.existsSync(file)) {
+    if (file) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+        const raw = await fs.promises.readFile(file, 'utf8');
+        const parsed = JSON.parse(raw) as {
           fetchedAt: number;
           tags: TagItem[];
         };
@@ -142,7 +143,7 @@ export async function getDynamicCatalogTags(forceRefresh = false): Promise<TagIt
           return parsed.tags;
         }
       } catch {
-        // ignore corrupt cache
+        // ignore missing or corrupt cache
       }
     }
   }
@@ -156,8 +157,12 @@ export async function getDynamicCatalogTags(forceRefresh = false): Promise<TagIt
       const file = tagsCacheFile();
       if (file) {
         try {
-          fs.mkdirSync(path.dirname(file), { recursive: true });
-          fs.writeFileSync(file, JSON.stringify({ fetchedAt: Date.now(), tags }, null, 2), 'utf8');
+          await fs.promises.mkdir(path.dirname(file), { recursive: true });
+          await fs.promises.writeFile(
+            file,
+            JSON.stringify({ fetchedAt: Date.now(), tags }, null, 2),
+            'utf8'
+          );
         } catch {
           // ignore
         }

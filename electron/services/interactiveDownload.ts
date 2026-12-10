@@ -118,7 +118,7 @@ export function runInteractiveDownload(
       }
 
       activeItem = item;
-      fs.mkdirSync(opts.destDir, { recursive: true });
+      void fs.promises.mkdir(opts.destDir, { recursive: true });
       const savePath = path.join(opts.destDir, fileName);
       item.setSavePath(savePath);
 
@@ -146,31 +146,28 @@ export function runInteractiveDownload(
         }
       });
 
-      item.once('done', (_e, state) => {
+      item.once('done', async (_e, state) => {
         if (settled) return;
         settled = true;
         cleanup();
         if (!modal.isDestroyed()) modal.close();
 
         if (state === 'completed') {
-          const finalSize = fs.existsSync(savePath) ? fs.statSync(savePath).size : item.getReceivedBytes();
+          let finalSize = item.getReceivedBytes();
+          try {
+            finalSize = (await fs.promises.stat(savePath)).size;
+          } catch {
+            // fallback to received bytes
+          }
           try {
             assertSafeDownloadArtifact(fileName, finalSize, opts.expectedGameBytes);
             resolve({ filePath: savePath, fileName, totalBytes: finalSize });
           } catch (secErr: any) {
-            try {
-              fs.unlinkSync(savePath);
-            } catch {
-              // ignore
-            }
+            await fs.promises.unlink(savePath).catch(() => undefined);
             reject(secErr instanceof Error ? secErr : new Error(String(secErr)));
           }
         } else {
-          try {
-            if (fs.existsSync(savePath)) fs.unlinkSync(savePath);
-          } catch {
-            // ignore
-          }
+          await fs.promises.unlink(savePath).catch(() => undefined);
           reject(new Error(`Download did not complete (${state})`));
         }
       });

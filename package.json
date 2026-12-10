@@ -1,6 +1,6 @@
 {
   "name": "lewdzone-launcher",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Clean desktop storefront, download manager, and game library launcher for LewdZone",
   "homepage": "https://lewdzone-launcher.helix-origin.club/",
   "repository": {
@@ -93,7 +93,8 @@
     ],
     "asarUnpack": [
       "node_modules/7zip-bin/**/*",
-      "build/icons/**/*"
+      "build/icons/**/*",
+      "dist-electron/electron/workers/**/*"
     ],
     "win": {
       "icon": "build/icons/icon.ico",

@@ -86,12 +86,12 @@ export const DiscoverPage: React.FC = () => {
           <div className={styles.heroGradient} />
           <div className={styles.heroContent}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <Badge tone="accent">Featured Spotlight</Badge>
-              {spotlight.engine && <Badge tone="neutral">{spotlight.engine}</Badge>}
+              <Badge overlay tone="accent">Featured Spotlight</Badge>
+              {spotlight.engine && <Badge overlay tone="neutral">{spotlight.engine}</Badge>}
               {spotlight.state && (
-                <Badge tone={getGameStateTone(spotlight.state)}>{spotlight.state}</Badge>
+                <Badge overlay tone={getGameStateTone(spotlight.state)}>{spotlight.state}</Badge>
               )}
-              {spotlight.version && <Badge tone="neutral">v{spotlight.version}</Badge>}
+              {spotlight.version && <Badge overlay tone="neutral">v{spotlight.version}</Badge>}
             </div>
             <h1 className={styles.heroTitle}>{spotlight.title}</h1>
             {spotlight.excerpt && <p className={styles.heroExcerpt}>{spotlight.excerpt}</p>}

@@ -1,9 +1,10 @@
 import { BrowserWindow, Notification } from 'electron';
-import crypto from 'crypto';
 import fs from 'fs';
+import fsp from 'fs/promises';
 import path from 'path';
 import { Readable } from 'stream';
 import { File as MegaFile } from 'megajs';
+import { hashFileInWorker } from '../workers/workerClient';
 import type {
   DownloadTask,
   GameDetail,
@@ -57,55 +58,85 @@ const runningTaskIds = new Set<string>();
 const listeners = new Set<(all: DownloadTask[]) => void>();
 let mainWindowRef: BrowserWindow | null = null;
 let loadedPersisted = false;
+let initQueuePromise: Promise<void> | null = null;
+let queueWritePromise: Promise<void> = Promise.resolve();
+
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await fsp.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function persistedQueuePath(): string {
   return path.join(getStandardAppDirs().cacheDir, 'downloads-state.json');
 }
 
 function savePersistedQueue(): void {
-  try {
-    const filePath = persistedQueuePath();
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    const entries: PersistedDownloadEntry[] = [...tasks.values()]
-      .filter((t) => t.task.stage === 'paused' || t.task.stage === 'failed' || t.task.stage === 'completed')
-      .slice(0, 30)
-      .map((t) => ({
-        task: t.task,
-        resumeSpec: t.task.stage === 'paused' || t.task.stage === 'failed' ? t.resumeSpec : undefined,
-      }));
-    fs.writeFileSync(filePath, JSON.stringify(entries, null, 2), 'utf8');
-  } catch {
-    // ignore persistence errors
-  }
+  const entries: PersistedDownloadEntry[] = [...tasks.values()]
+    .filter(
+      (t) =>
+        t.task.stage === 'paused' ||
+        t.task.stage === 'failed' ||
+        t.task.stage === 'completed'
+    )
+    .slice(0, 30)
+    .map((t) => ({
+      task: t.task,
+      resumeSpec:
+        t.task.stage === 'paused' || t.task.stage === 'failed' ? t.resumeSpec : undefined,
+    }));
+
+  const payload = JSON.stringify(entries, null, 2);
+  const filePath = persistedQueuePath();
+
+  const job = async () => {
+    await fsp.mkdir(path.dirname(filePath), { recursive: true });
+    const tmp = `${filePath}.tmp`;
+    await fsp.writeFile(tmp, payload, 'utf8');
+    await fsp.rename(tmp, filePath);
+  };
+
+  queueWritePromise = queueWritePromise.then(job, job).catch(() => undefined);
 }
 
-export function initDownloadManager(): void {
-  if (loadedPersisted) return;
-  loadedPersisted = true;
-  try {
-    const raw = fs.readFileSync(persistedQueuePath(), 'utf8');
-    const parsed = JSON.parse(raw) as PersistedDownloadEntry[];
-    for (const item of parsed) {
-      if (!item?.task?.id) continue;
-      // Normalize any interrupted task into paused if resumable
-      const canResume = Boolean(item.resumeSpec);
-      const task: DownloadTask = {
-        ...item.task,
-        canResume,
-        speedBytesPerSec: 0,
-        etaSeconds: undefined,
-      };
-      tasks.set(task.id, {
-        task,
-        abortController: new AbortController(),
-        pauseRequested: task.stage === 'paused',
-        resumeSpec: item.resumeSpec,
-      });
-      if (!queueOrder.includes(task.id)) queueOrder.push(task.id);
+export async function flushDownloadQueue(): Promise<void> {
+  await queueWritePromise;
+}
+
+export function initDownloadManager(): Promise<void> {
+  if (initQueuePromise) return initQueuePromise;
+  initQueuePromise = (async () => {
+    if (loadedPersisted) return;
+    loadedPersisted = true;
+    try {
+      const raw = await fsp.readFile(persistedQueuePath(), 'utf8');
+      const parsed = JSON.parse(raw) as PersistedDownloadEntry[];
+      for (const item of parsed) {
+        if (!item?.task?.id || tasks.has(item.task.id)) continue;
+        // Normalize any interrupted task into paused if resumable
+        const canResume = Boolean(item.resumeSpec);
+        const task: DownloadTask = {
+          ...item.task,
+          canResume,
+          speedBytesPerSec: 0,
+          etaSeconds: undefined,
+        };
+        tasks.set(task.id, {
+          task,
+          abortController: new AbortController(),
+          pauseRequested: task.stage === 'paused',
+          resumeSpec: item.resumeSpec,
+        });
+        if (!queueOrder.includes(task.id)) queueOrder.push(task.id);
+      }
+    } catch {
+      // fresh queue
     }
-  } catch {
-    // fresh queue
-  }
+  })();
+  return initQueuePromise;
 }
 
 export function setDownloadParentWindow(win: BrowserWindow | null): void {
@@ -118,7 +149,7 @@ export function onDownloadsChanged(cb: (all: DownloadTask[]) => void): () => voi
 }
 
 export function listDownloadTasks(): DownloadTask[] {
-  initDownloadManager();
+  void initDownloadManager();
   const orderIndex = new Map<string, number>();
   queueOrder.forEach((id, i) => orderIndex.set(id, i));
   return [...tasks.values()]
@@ -169,16 +200,8 @@ async function verifyFileHash(
   filePath: string,
   expected: { algorithm: 'sha256' | 'md5'; hex: string }
 ): Promise<boolean> {
-  return new Promise((resolve, reject) => {
-    const hash = crypto.createHash(expected.algorithm);
-    const stream = fs.createReadStream(filePath);
-    stream.on('data', (chunk) => hash.update(chunk));
-    stream.on('error', reject);
-    stream.on('end', () => {
-      const actual = hash.digest('hex').toLowerCase();
-      resolve(actual === expected.hex.toLowerCase());
-    });
-  });
+  const actual = await hashFileInWorker(filePath, expected.algorithm);
+  return actual.toLowerCase() === expected.hex.toLowerCase();
 }
 
 async function downloadHttpStream(
@@ -189,22 +212,23 @@ async function downloadHttpStream(
   expectedGameBytes: number | undefined,
   signal: AbortSignal
 ): Promise<{ filePath: string; fileName: string; totalBytes: number }> {
-  fs.mkdirSync(destDir, { recursive: true });
+  await fsp.mkdir(destDir, { recursive: true });
   const entry = tasks.get(taskId);
   if (entry?.resumeSpec) {
     entry.resumeSpec.lastHttpTarget = target;
   }
 
   // Check if we have a partial `.part` file we can resume with HTTP Range
-  const tentativeName = sanitizeFileName(target.fileName || entry?.task.fileName || fallbackFileName, fallbackFileName);
+  const tentativeName = sanitizeFileName(
+    target.fileName || entry?.task.fileName || fallbackFileName,
+    fallbackFileName
+  );
   const tentativePart = path.join(destDir, `${tentativeName}.part`);
   let resumeOffset = 0;
-  if (fs.existsSync(tentativePart)) {
-    try {
-      resumeOffset = fs.statSync(tentativePart).size;
-    } catch {
-      resumeOffset = 0;
-    }
+  try {
+    resumeOffset = (await fsp.stat(tentativePart)).size;
+  } catch {
+    resumeOffset = 0;
   }
 
   const reqHeaders: Record<string, string> = {
@@ -266,8 +290,8 @@ async function downloadHttpStream(
   const finalPath = path.join(destDir, fileName);
 
   // If server gave a different final filename than tentative, migrate the `.part` file cleanly
-  if (isPartial && tentativePart !== tempPath && fs.existsSync(tentativePart)) {
-    fs.renameSync(tentativePart, tempPath);
+  if (isPartial && tentativePart !== tempPath && (await pathExists(tentativePart))) {
+    await fsp.rename(tentativePart, tempPath);
   }
 
   updateTask(
@@ -357,19 +381,15 @@ async function downloadHttpStream(
   } catch (err) {
     // Keep `.part` intact when paused so Range resume continues seamlessly!
     if (!(err instanceof PauseAbortError)) {
-      try {
-        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
-      } catch {
-        // ignore
-      }
+      await fsp.unlink(tempPath).catch(() => undefined);
     }
     throw err;
   }
 
-  if (fs.existsSync(finalPath)) fs.unlinkSync(finalPath);
-  fs.renameSync(tempPath, finalPath);
+  await fsp.unlink(finalPath).catch(() => undefined);
+  await fsp.rename(tempPath, finalPath);
 
-  const actualSize = fs.statSync(finalPath).size;
+  const actualSize = (await fsp.stat(finalPath)).size;
   assertSafeDownloadArtifact(fileName, actualSize, expectedGameBytes);
 
   return { filePath: finalPath, fileName, totalBytes: actualSize };
@@ -383,7 +403,7 @@ async function downloadMegaStream(
   expectedGameBytes: number | undefined,
   signal: AbortSignal
 ): Promise<{ filePath: string; fileName: string; totalBytes: number }> {
-  fs.mkdirSync(destDir, { recursive: true });
+  await fsp.mkdir(destDir, { recursive: true });
   updateTask(taskId, { stage: 'resolving_host', stageMessage: 'Connecting to MEGA encrypted storage...' }, true);
 
   const file = MegaFile.fromURL(megaUrl);
@@ -415,13 +435,11 @@ async function downloadMegaStream(
 
   // MEGA supports byte `start` offset natively!
   let startOffset = 0;
-  if (fs.existsSync(tempPath)) {
-    try {
-      startOffset = fs.statSync(tempPath).size;
-      if (startOffset >= totalBytes) startOffset = 0;
-    } catch {
-      startOffset = 0;
-    }
+  try {
+    startOffset = (await fsp.stat(tempPath)).size;
+    if (startOffset >= totalBytes) startOffset = 0;
+  } catch {
+    startOffset = 0;
   }
 
   updateTask(
@@ -504,18 +522,14 @@ async function downloadMegaStream(
     });
   } catch (err) {
     if (!(err instanceof PauseAbortError)) {
-      try {
-        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
-      } catch {
-        // ignore
-      }
+      await fsp.unlink(tempPath).catch(() => undefined);
     }
     throw err;
   }
 
-  if (fs.existsSync(finalPath)) fs.unlinkSync(finalPath);
-  fs.renameSync(tempPath, finalPath);
-  const actualSize = fs.statSync(finalPath).size;
+  await fsp.unlink(finalPath).catch(() => undefined);
+  await fsp.rename(tempPath, finalPath);
+  const actualSize = (await fsp.stat(finalPath)).size;
 
   return { filePath: finalPath, fileName, totalBytes: actualSize };
 }
@@ -676,11 +690,7 @@ async function executeSingleMirror(
     );
     const ok = await verifyFileHash(downloaded.filePath, target.expectedHash);
     if (!ok) {
-      try {
-        fs.unlinkSync(downloaded.filePath);
-      } catch {
-        // ignore
-      }
+      await fsp.unlink(downloaded.filePath).catch(() => undefined);
       throw new Error(`${target.expectedHash.algorithm.toUpperCase()} checksum mismatch — archive corrupted`);
     }
     checksumVerified = target.expectedHash.algorithm;
@@ -705,16 +715,19 @@ async function finalizeInstall(
   const settings = getSettings();
   const existing = getLibraryGame(game.slug);
   const installDir = existing?.installDir || path.join(settings.libraryDir, game.slug);
-  fs.mkdirSync(installDir, { recursive: true });
+  await fsp.mkdir(installDir, { recursive: true });
 
   // Pre-update automatic save backup + local in-folder save preservation
-  let restoreLocalSaves: (() => void) | null = null;
-  if (existing && fs.existsSync(installDir)) {
-    const bk = backupGameSaves(game.slug, `Pre-update auto-backup (from v${existing.installedVersion})`);
+  let restoreLocalSaves: (() => Promise<void>) | null = null;
+  if (existing && (await pathExists(installDir))) {
+    const bk = await backupGameSaves(
+      game.slug,
+      `Pre-update auto-backup (from v${existing.installedVersion})`
+    );
     if (bk.ok) {
       appendLog(taskId, `Pre-update save backup created (${bk.snapshot?.fileCount} file(s))`);
     }
-    restoreLocalSaves = stashLocalSavesForInPlaceUpdate(installDir);
+    restoreLocalSaves = await stashLocalSavesForInPlaceUpdate(installDir);
   }
 
   const primaryArchive = downloadedPaths[0];
@@ -743,34 +756,26 @@ async function finalizeInstall(
 
       if (settings.autoDeleteArchives) {
         for (const p of downloadedPaths) {
-          try {
-            if (fs.existsSync(p)) fs.unlinkSync(p);
-          } catch {
-            // ignore
-          }
+          await fsp.unlink(p).catch(() => undefined);
         }
         appendLog(taskId, 'Cleaned up downloaded archive(s)');
       }
     } else {
       const destFile = path.join(installDir, path.basename(primaryArchive));
-      fs.copyFileSync(primaryArchive, destFile);
-      diskSizeBytes = computeDirectorySize(installDir);
+      await fsp.copyFile(primaryArchive, destFile);
+      diskSizeBytes = await computeDirectorySize(installDir);
       if (settings.autoDeleteArchives) {
-        try {
-          fs.unlinkSync(primaryArchive);
-        } catch {
-          // ignore
-        }
+        await fsp.unlink(primaryArchive).catch(() => undefined);
       }
     }
   } finally {
     if (restoreLocalSaves) {
-      restoreLocalSaves();
+      await restoreLocalSaves();
       appendLog(taskId, 'Preserved existing local save files in-place');
     }
   }
 
-  const discovered = discoverLaunchTarget(installDir, game.engine, game.title, platform);
+  const discovered = await discoverLaunchTarget(installDir, game.engine, game.title, platform);
   upsertLibraryGame({
     slug: game.slug,
     postId: game.postId,
@@ -1166,11 +1171,7 @@ export function removeDownloadTask(taskId: string): void {
   // Remove leftover `.part` if user explicitly removes a paused task
   if (entry.task.fileName && entry.resumeSpec?.destDir) {
     const partPath = path.join(entry.resumeSpec.destDir, `${entry.task.fileName}.part`);
-    try {
-      if (fs.existsSync(partPath)) fs.unlinkSync(partPath);
-    } catch {
-      // ignore
-    }
+    void fsp.unlink(partPath).catch(() => undefined);
   }
   tasks.delete(taskId);
   const qIdx = queueOrder.indexOf(taskId);

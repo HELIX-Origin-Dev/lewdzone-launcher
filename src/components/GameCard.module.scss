@@ -61,20 +61,6 @@
   }
 }
 
-.topBadges {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: 8px 8px 20px;
-  background: linear-gradient(180deg, rgba(8, 9, 14, 0.72) 0%, transparent 100%);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  pointer-events: none;
-}
-
 .bottomOverlay {
   position: absolute;
   left: 0;

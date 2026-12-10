@@ -184,14 +184,6 @@
   background: linear-gradient(135deg, #131522 0%, #1c1424 100%);
 }
 
-.coverBadges {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  @include flex-between;
-}
-
 .body {
   padding: 14px 16px;
   display: flex;

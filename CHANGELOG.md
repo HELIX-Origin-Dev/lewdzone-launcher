@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
+### Added
+- Shared `CoverOverlayBadges` component (`src/components/ui/CoverOverlayBadges.tsx`) consolidating frosted high-contrast overlay badges and top gradient scrims across `GameCard`, `LibraryPage`, `DiscoverPage`, and `GameDetailPage`.
+- Persistent background `node:worker_threads` worker (`electron/workers/fsWorker.ts` & `electron/workers/workerClient.ts`, unpacked in `asarUnpack`) offloading file SHA-256/MD5 checksum verification, recursive directory sizing/copying/deletion, post-extraction Zip-Slip verification and wrapper flattening, save backups/stashes, and launch-target discovery.
+- Windows NSIS existing-installation detection (`build/installer/installer.nsh`) presenting **Update**, **Repair / Reinstall**, and **Uninstall** options while preserving user data in AppData.
+- Dedicated per-OS release runner scripts (`scripts/release/package-win.bat`, `package-win.ps1`, `package-mac.sh`, `package-linux.sh`, and `_runner.mjs`) with an inline progress bar and timestamped file logging under `logs/`.
+
+### Changed
+- Refactored `electron/services/store.ts`, `credentialsVault.ts`, `downloadManager.ts`, `saveManager.ts`, `extractor.ts`, `gameLauncher.ts`, `modInstaller.ts`, `lewdzoneClient.ts`, `adblocker.ts`, `androidBridge.ts`, `interactiveDownload.ts`, and `electron/main.ts` so UI startup initializes immediately in memory with serialized atomic `fs.promises` background persistence, `flushStore()`/`flushDownloadQueue()`/`flushCredentialsVault()` on quit, and async PBKDF2 privacy PIN hashing (maintaining backward compatibility with legacy SHA-256 hashes).
+
 ## [0.1.1] - 2026-12-09
 
 ### Changed
@@ -43,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Propagated optional Credentials Vault cookies across multi-step FileKnot and Transfaze resolution requests.
 - Cleaned stale queue IDs on download removal/clear and unified all UI accent styles onto live `--lz-accent*` CSS custom properties.
 
-[Unreleased]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases/tag/v0.1.0

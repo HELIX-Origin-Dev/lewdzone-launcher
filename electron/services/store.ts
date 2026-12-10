@@ -1,11 +1,16 @@
 import { app } from 'electron';
 import crypto from 'crypto';
-import fs from 'fs';
+import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { promisify } from 'util';
 import type { AppSettings, LibraryCollection, LibraryGame } from '../../shared/types';
 import { DEFAULT_MIRROR_PRIORITY } from '../../shared/hosts';
 import { detectHostOS, hostOSToPlatformFilter } from '../../shared/platform';
+
+const pbkdf2Async = promisify(crypto.pbkdf2);
+const PIN_PBKDF2_ITERATIONS = 100_000;
+const PIN_KEYLEN = 32;
 
 interface StoreState {
   settings: AppSettings;
@@ -106,25 +111,46 @@ function getDefaultSettings(): AppSettings {
   };
 }
 
+function createInitialState(): StoreState {
+  return {
+    settings: getDefaultSettings(),
+    library: {},
+    collections: [...DEFAULT_COLLECTIONS],
+  };
+}
+
+// Instant in-memory state so UI initializes immediately without blocking on disk I/O.
 let state: StoreState | null = null;
+let initPromise: Promise<void> | null = null;
+let writeQueue: Promise<void> = Promise.resolve();
+
+function ensureMemoryState(): StoreState {
+  if (!state) {
+    state = createInitialState();
+  }
+  return state;
+}
 
 function storeFilePath(): string {
   return path.join(getStandardAppDirs().configDir, 'lewdzone-store.json');
 }
 
-function isDirEmptyOrMissing(dir: string): boolean {
-  if (!fs.existsSync(dir)) return true;
+async function isDirEmptyOrMissing(dir: string): Promise<boolean> {
   try {
-    return fs.readdirSync(dir).length === 0;
-  } catch {
-    return false;
+    const entries = await fsp.readdir(dir);
+    return entries.length === 0;
+  } catch (err: any) {
+    return err?.code === 'ENOENT';
   }
 }
 
 /**
  * Cleanly migrates early empty Documents\LewdZone Games paths to OS LocalAppData / XDG paths.
  */
-function migrateLegacyDocumentsPaths(settings: AppSettings, defaults: AppSettings): boolean {
+async function migrateLegacyDocumentsPaths(
+  settings: AppSettings,
+  defaults: AppSettings
+): Promise<boolean> {
   const legacyRoot = path.join(app.getPath('documents'), 'LewdZone Games');
   const legacyLib = path.join(legacyRoot, 'Library');
   const legacyDl = path.join(legacyRoot, 'Downloads');
@@ -132,14 +158,14 @@ function migrateLegacyDocumentsPaths(settings: AppSettings, defaults: AppSetting
 
   if (
     settings.libraryDir.toLowerCase() === legacyLib.toLowerCase() &&
-    isDirEmptyOrMissing(legacyLib)
+    (await isDirEmptyOrMissing(legacyLib))
   ) {
     settings.libraryDir = defaults.libraryDir;
     changed = true;
   }
   if (
     settings.downloadsDir.toLowerCase() === legacyDl.toLowerCase() &&
-    isDirEmptyOrMissing(legacyDl)
+    (await isDirEmptyOrMissing(legacyDl))
   ) {
     settings.downloadsDir = defaults.downloadsDir;
     changed = true;
@@ -147,9 +173,9 @@ function migrateLegacyDocumentsPaths(settings: AppSettings, defaults: AppSetting
 
   if (changed) {
     try {
-      if (fs.existsSync(legacyLib) && isDirEmptyOrMissing(legacyLib)) fs.rmdirSync(legacyLib);
-      if (fs.existsSync(legacyDl) && isDirEmptyOrMissing(legacyDl)) fs.rmdirSync(legacyDl);
-      if (fs.existsSync(legacyRoot) && isDirEmptyOrMissing(legacyRoot)) fs.rmdirSync(legacyRoot);
+      if (await isDirEmptyOrMissing(legacyLib)) await fsp.rmdir(legacyLib).catch(() => undefined);
+      if (await isDirEmptyOrMissing(legacyDl)) await fsp.rmdir(legacyDl).catch(() => undefined);
+      if (await isDirEmptyOrMissing(legacyRoot)) await fsp.rmdir(legacyRoot).catch(() => undefined);
     } catch {
       // ignore cleanup errors
     }
@@ -157,55 +183,86 @@ function migrateLegacyDocumentsPaths(settings: AppSettings, defaults: AppSetting
   return changed;
 }
 
-function ensureLoaded(): StoreState {
-  if (state) return state;
-  const defaults = getDefaultSettings();
-  let migrated = false;
-
-  try {
-    const raw = fs.readFileSync(storeFilePath(), 'utf8');
-    const parsed = JSON.parse(raw) as Partial<StoreState>;
-    const mergedSettings: AppSettings = {
-      ...defaults,
-      ...(parsed.settings || {}),
-      mirrorPriority:
-        Array.isArray(parsed.settings?.mirrorPriority) && parsed.settings!.mirrorPriority.length > 0
-          ? parsed.settings!.mirrorPriority
-          : defaults.mirrorPriority,
-    };
-    migrated = migrateLegacyDocumentsPaths(mergedSettings, defaults);
-    state = {
-      settings: mergedSettings,
-      library: parsed.library || {},
-      collections:
-        Array.isArray(parsed.collections) && parsed.collections.length > 0
-          ? parsed.collections
-          : [...DEFAULT_COLLECTIONS],
-      privacyPinHash: parsed.privacyPinHash,
-    };
-  } catch {
-    state = {
-      settings: defaults,
-      library: {},
-      collections: [...DEFAULT_COLLECTIONS],
-    };
-  }
-
+async function ensureStorageDirectories(settings: AppSettings): Promise<void> {
   const std = getStandardAppDirs();
-  fs.mkdirSync(state.settings.libraryDir, { recursive: true });
-  fs.mkdirSync(state.settings.downloadsDir, { recursive: true });
-  fs.mkdirSync(std.cacheDir, { recursive: true });
-  fs.mkdirSync(std.backupsDir, { recursive: true });
-
-  if (migrated) persist();
-  return state;
+  await Promise.all([
+    fsp.mkdir(settings.libraryDir, { recursive: true }),
+    fsp.mkdir(settings.downloadsDir, { recursive: true }),
+    fsp.mkdir(std.cacheDir, { recursive: true }),
+    fsp.mkdir(std.backupsDir, { recursive: true }),
+  ]);
 }
 
 function persist(): void {
-  const s = ensureLoaded();
-  const dir = path.dirname(storeFilePath());
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(storeFilePath(), JSON.stringify(s, null, 2), 'utf8');
+  const s = ensureMemoryState();
+  const json = JSON.stringify(s, null, 2);
+  const target = storeFilePath();
+
+  const job = async () => {
+    const dir = path.dirname(target);
+    await fsp.mkdir(dir, { recursive: true });
+    const tmp = `${target}.tmp`;
+    await fsp.writeFile(tmp, json, 'utf8');
+    await fsp.rename(tmp, target);
+  };
+
+  writeQueue = writeQueue.then(job, job).catch((err) => {
+    console.error('[Store] Background persist failed:', err);
+  });
+}
+
+/**
+ * Loads persisted store state from disk asynchronously without blocking window creation.
+ */
+export function initStore(): Promise<void> {
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    const mem = ensureMemoryState();
+    const defaults = getDefaultSettings();
+    let migrated = false;
+
+    try {
+      const raw = await fsp.readFile(storeFilePath(), 'utf8');
+      const parsed = JSON.parse(raw) as Partial<StoreState>;
+      const mergedSettings: AppSettings = {
+        ...defaults,
+        ...(parsed.settings || {}),
+        mirrorPriority:
+          Array.isArray(parsed.settings?.mirrorPriority) &&
+          parsed.settings!.mirrorPriority.length > 0
+            ? parsed.settings!.mirrorPriority
+            : defaults.mirrorPriority,
+      };
+      migrated = await migrateLegacyDocumentsPaths(mergedSettings, defaults);
+      state = {
+        settings: mergedSettings,
+        library: parsed.library || mem.library,
+        collections:
+          Array.isArray(parsed.collections) && parsed.collections.length > 0
+            ? parsed.collections
+            : [...DEFAULT_COLLECTIONS],
+        privacyPinHash: parsed.privacyPinHash,
+      };
+    } catch {
+      // First run or unreadable store: keep in-memory defaults
+    }
+
+    await ensureStorageDirectories(ensureMemoryState().settings).catch(() => undefined);
+    if (migrated) persist();
+    notifyLibrary();
+    notifyCollections();
+  })();
+
+  return initPromise;
+}
+
+export async function waitForStoreReady(): Promise<void> {
+  await initStore();
+}
+
+export async function flushStore(): Promise<void> {
+  await writeQueue;
 }
 
 function notifyLibrary(): void {
@@ -229,18 +286,20 @@ export function onCollectionsChanged(cb: (collections: LibraryCollection[]) => v
 }
 
 export function getCollections(): LibraryCollection[] {
-  return [...ensureLoaded().collections];
+  return [...ensureMemoryState().collections];
 }
 
 export function createCollection(name: string, color = '#f43f5e'): LibraryCollection {
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   const cleanName = name.trim();
   const id =
     cleanName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || `col-${Date.now()}`;
-  const uniqueId = s.collections.some((c) => c.id === id) ? `${id}-${Date.now().toString(36)}` : id;
+  const uniqueId = s.collections.some((c) => c.id === id)
+    ? `${id}-${Date.now().toString(36)}`
+    : id;
   const col: LibraryCollection = { id: uniqueId, name: cleanName, color, createdAt: Date.now() };
   s.collections.push(col);
   persist();
@@ -249,7 +308,7 @@ export function createCollection(name: string, color = '#f43f5e'): LibraryCollec
 }
 
 export function deleteCollection(id: string): void {
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   s.collections = s.collections.filter((c) => c.id !== id);
   for (const g of Object.values(s.library)) {
     if (g.collections?.includes(id)) {
@@ -262,20 +321,20 @@ export function deleteCollection(id: string): void {
 }
 
 export function getSettings(): AppSettings {
-  return { ...ensureLoaded().settings };
+  return { ...ensureMemoryState().settings };
 }
 
 export function updateSettings(patch: Partial<AppSettings>): AppSettings {
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   s.settings = { ...s.settings, ...patch };
-  fs.mkdirSync(s.settings.libraryDir, { recursive: true });
-  fs.mkdirSync(s.settings.downloadsDir, { recursive: true });
+  void fsp.mkdir(s.settings.libraryDir, { recursive: true }).catch(() => undefined);
+  void fsp.mkdir(s.settings.downloadsDir, { recursive: true }).catch(() => undefined);
   persist();
   return { ...s.settings };
 }
 
 export function getLibraryGames(): LibraryGame[] {
-  const lib = ensureLoaded().library;
+  const lib = ensureMemoryState().library;
   return Object.values(lib).sort((a, b) => {
     if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
     const aTime = a.lastPlayedAt || a.installedAt;
@@ -285,11 +344,11 @@ export function getLibraryGames(): LibraryGame[] {
 }
 
 export function getLibraryGame(slug: string): LibraryGame | null {
-  return ensureLoaded().library[slug] || null;
+  return ensureMemoryState().library[slug] || null;
 }
 
 export function upsertLibraryGame(game: LibraryGame): LibraryGame {
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   const prev = s.library[game.slug];
   s.library[game.slug] = {
     ...(prev || {}),
@@ -305,7 +364,7 @@ export function upsertLibraryGame(game: LibraryGame): LibraryGame {
 }
 
 export function patchLibraryGame(slug: string, patch: Partial<LibraryGame>): LibraryGame | null {
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   const existing = s.library[slug];
   if (!existing) return null;
   s.library[slug] = { ...existing, ...patch };
@@ -315,7 +374,7 @@ export function patchLibraryGame(slug: string, patch: Partial<LibraryGame>): Lib
 }
 
 export function removeLibraryGame(slug: string): void {
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   if (s.library[slug]) {
     delete s.library[slug];
     persist();
@@ -323,38 +382,58 @@ export function removeLibraryGame(slug: string): void {
   }
 }
 
-// --- Salted SHA-256 Launch Privacy PIN ---
-function hashPin(pin: string, salt: string): string {
+// --- Async PBKDF2 Launch Privacy PIN (with backwards-compatible legacy SHA-256 verification) ---
+async function hashPinPbkdf2(pin: string, salt: string): Promise<string> {
+  const derived = await pbkdf2Async(pin, salt, PIN_PBKDF2_ITERATIONS, PIN_KEYLEN, 'sha512');
+  return derived.toString('hex');
+}
+
+function hashLegacySha256(pin: string, salt: string): string {
   return crypto.createHash('sha256').update(`${salt}:${pin}`).digest('hex');
 }
 
 export function hasPrivacyPin(): boolean {
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   return Boolean(s.privacyPinHash && s.settings.privacyPinEnabled);
 }
 
-export function setPrivacyPin(pin: string): boolean {
+export async function setPrivacyPin(pin: string): Promise<boolean> {
   const clean = pin.trim();
   if (clean.length < 4) return false;
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   const salt = crypto.randomBytes(16).toString('hex');
-  s.privacyPinHash = `${salt}$${hashPin(clean, salt)}`;
+  const hash = await hashPinPbkdf2(clean, salt);
+  s.privacyPinHash = `pbkdf2$${salt}$${hash}`;
   s.settings.privacyPinEnabled = true;
   persist();
   return true;
 }
 
-export function verifyPrivacyPin(pin: string): boolean {
-  const s = ensureLoaded();
+export async function verifyPrivacyPin(pin: string): Promise<boolean> {
+  const s = ensureMemoryState();
   if (!s.privacyPinHash) return true;
-  const [salt, storedHash] = s.privacyPinHash.split('$');
+  const parts = s.privacyPinHash.split('$');
+  const clean = pin.trim();
+
+  if (parts.length === 3 && parts[0] === 'pbkdf2') {
+    const [, salt, storedHash] = parts;
+    if (!salt || !storedHash) return true;
+    const candidate = await hashPinPbkdf2(clean, salt);
+    const a = Buffer.from(candidate, 'hex');
+    const b = Buffer.from(storedHash, 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  const [salt, storedHash] = parts;
   if (!salt || !storedHash) return true;
-  const candidate = hashPin(pin.trim(), salt);
-  return crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(storedHash));
+  const candidate = hashLegacySha256(clean, salt);
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(storedHash);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export function clearPrivacyPin(): void {
-  const s = ensureLoaded();
+  const s = ensureMemoryState();
   delete s.privacyPinHash;
   s.settings.privacyPinEnabled = false;
   persist();

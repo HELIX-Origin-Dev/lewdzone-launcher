@@ -1,12 +1,22 @@
 import { BrowserWindow, shell } from 'electron';
-import fs from 'fs';
+import fsp from 'fs/promises';
 import path from 'path';
 import type { ExtraLink, RpgMakerRtpStatus } from '../../shared/types';
+import { copyDirInWorker, removeDirInWorker } from '../workers/workerClient';
 import { extractArchive, isSupportedArchive } from './extractor';
 import { resolveHostDownload } from './hostResolvers';
 import { runInteractiveDownload } from './interactiveDownload';
 import { parseContentDispositionFilename, sanitizeFileName, USER_AGENT } from './httpUtils';
 import { getLibraryGame, getSettings } from './store';
+
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await fsp.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function inferHostSlug(url: string): string {
   try {
@@ -26,14 +36,8 @@ function inferHostSlug(url: string): string {
   }
 }
 
-function copyMerge(src: string, dst: string): void {
-  fs.mkdirSync(dst, { recursive: true });
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    const s = path.join(src, entry.name);
-    const d = path.join(dst, entry.name);
-    if (entry.isDirectory()) copyMerge(s, d);
-    else if (entry.isFile()) fs.copyFileSync(s, d);
-  }
+async function copyMerge(src: string, dst: string): Promise<void> {
+  await copyDirInWorker(src, dst);
 }
 
 /**
@@ -48,7 +52,7 @@ export async function installGameExtra(
   parentWindow?: BrowserWindow | null
 ): Promise<{ ok: boolean; installedPath?: string; message: string }> {
   const game = getLibraryGame(slug);
-  if (!game || !fs.existsSync(game.installDir)) {
+  if (!game || !(await pathExists(game.installDir))) {
     return {
       ok: false,
       message: 'Install the base game into your Library first before auto-installing mods or walkthroughs.',
@@ -58,7 +62,7 @@ export async function installGameExtra(
   const hostSlug = inferHostSlug(extra.url);
   const settings = getSettings();
   const stageDir = path.join(settings.downloadsDir, `${slug}-extras`);
-  fs.mkdirSync(stageDir, { recursive: true });
+  await fsp.mkdir(stageDir, { recursive: true });
 
   let downloadedPath = '';
   let fileName = '';
@@ -90,7 +94,7 @@ export async function installGameExtra(
         fileName = sanitizeFileName(resolved.fileName || cdName || urlBase, `${extra.category}.zip`);
         downloadedPath = path.join(stageDir, fileName);
         const buf = Buffer.from(await res.arrayBuffer());
-        fs.writeFileSync(downloadedPath, buf);
+        await fsp.writeFile(downloadedPath, buf);
       }
     } else {
       const inter = await runInteractiveDownload({
@@ -107,33 +111,25 @@ export async function installGameExtra(
     const ext = path.extname(fileName).toLowerCase();
     const isRenPy =
       (game.engine || '').toLowerCase().includes('ren') ||
-      fs.existsSync(path.join(game.installDir, 'game'));
+      (await pathExists(path.join(game.installDir, 'game')));
 
     // 1. Standalone Ren'Py mod/walkthrough file
     if (isRenPy && ['.rpa', '.rpy', '.rpyc'].includes(ext)) {
       const targetDir = path.join(game.installDir, 'game');
-      fs.mkdirSync(targetDir, { recursive: true });
+      await fsp.mkdir(targetDir, { recursive: true });
       const dst = path.join(targetDir, fileName);
-      fs.copyFileSync(downloadedPath, dst);
-      try {
-        fs.unlinkSync(downloadedPath);
-      } catch {
-        // ignore
-      }
+      await fsp.copyFile(downloadedPath, dst);
+      await fsp.unlink(downloadedPath).catch(() => undefined);
       return { ok: true, installedPath: dst, message: `Installed Ren'Py mod to game/${fileName}` };
     }
 
     // 2. Standalone walkthrough / guide document
     if (['.pdf', '.txt', '.rtf', '.md', '.html', '.htm', '.docx'].includes(ext)) {
       const targetDir = path.join(game.installDir, 'Walkthroughs');
-      fs.mkdirSync(targetDir, { recursive: true });
+      await fsp.mkdir(targetDir, { recursive: true });
       const dst = path.join(targetDir, fileName);
-      fs.copyFileSync(downloadedPath, dst);
-      try {
-        fs.unlinkSync(downloadedPath);
-      } catch {
-        // ignore
-      }
+      await fsp.copyFile(downloadedPath, dst);
+      await fsp.unlink(downloadedPath).catch(() => undefined);
       void shell.openPath(dst);
       return { ok: true, installedPath: dst, message: `Saved walkthrough to Walkthroughs/${fileName}` };
     }
@@ -142,7 +138,7 @@ export async function installGameExtra(
     if (isSupportedArchive(downloadedPath)) {
       const tempExtract = path.join(stageDir, `extract-${Date.now()}`);
       await extractArchive(downloadedPath, tempExtract);
-      const topEntries = fs.readdirSync(tempExtract);
+      const topEntries = await fsp.readdir(tempExtract);
 
       // If Ren'Py game and archive contains .rpa/.rpy directly at root (no `game/` wrapper), place inside `game/`
       const hasLooseRenPyFiles =
@@ -156,13 +152,9 @@ export async function installGameExtra(
           ? path.join(game.installDir, 'Walkthroughs')
           : game.installDir;
 
-      copyMerge(tempExtract, destDir);
-      fs.rmSync(tempExtract, { recursive: true, force: true });
-      try {
-        fs.unlinkSync(downloadedPath);
-      } catch {
-        // ignore
-      }
+      await copyMerge(tempExtract, destDir);
+      await removeDirInWorker(tempExtract);
+      await fsp.unlink(downloadedPath).catch(() => undefined);
       return {
         ok: true,
         installedPath: destDir,
@@ -172,14 +164,10 @@ export async function installGameExtra(
 
     // Fallback: move file into Extras folder
     const fallbackDir = path.join(game.installDir, 'Extras');
-    fs.mkdirSync(fallbackDir, { recursive: true });
+    await fsp.mkdir(fallbackDir, { recursive: true });
     const dst = path.join(fallbackDir, fileName);
-    fs.copyFileSync(downloadedPath, dst);
-    try {
-      fs.unlinkSync(downloadedPath);
-    } catch {
-      // ignore
-    }
+    await fsp.copyFile(downloadedPath, dst);
+    await fsp.unlink(downloadedPath).catch(() => undefined);
     return { ok: true, installedPath: dst, message: `Saved to Extras/${fileName}` };
   } catch (err: any) {
     return { ok: false, message: err?.message || 'Failed to install extra file.' };
@@ -190,17 +178,19 @@ export async function installGameExtra(
  * Inspects an installed RPG Maker game folder to check whether it expects an external RTP
  * (e.g. RPGVXAce / RPGVX / Standard) vs bundling assets locally.
  */
-export function checkRpgMakerRtp(slug: string): RpgMakerRtpStatus {
+export async function checkRpgMakerRtp(slug: string): Promise<RpgMakerRtpStatus> {
   const game = getLibraryGame(slug);
-  if (!game || !fs.existsSync(game.installDir)) {
+  if (!game || !(await pathExists(game.installDir))) {
     return { isRpgMaker: false };
   }
 
   const eng = (game.engine || '').toLowerCase();
   const gameIniPath = path.join(game.installDir, 'Game.ini');
-  const hasGameIni = fs.existsSync(gameIniPath);
-  const hasWww = fs.existsSync(path.join(game.installDir, 'www', 'index.html'));
-  const hasDataSystem = fs.existsSync(path.join(game.installDir, 'data', 'System.json'));
+  const [hasGameIni, hasWww, hasDataSystem] = await Promise.all([
+    pathExists(gameIniPath),
+    pathExists(path.join(game.installDir, 'www', 'index.html')),
+    pathExists(path.join(game.installDir, 'data', 'System.json')),
+  ]);
 
   if (!eng.includes('rpg') && !hasGameIni && !hasWww) {
     return { isRpgMaker: false };
@@ -216,7 +206,7 @@ export function checkRpgMakerRtp(slug: string): RpgMakerRtpStatus {
 
   if (hasGameIni) {
     try {
-      const ini = fs.readFileSync(gameIniPath, 'utf8');
+      const ini = await fsp.readFile(gameIniPath, 'utf8');
       const rtpMatch = ini.match(/^\s*RTP\d*\s*=\s*(.+)$/im);
       const rtpName = rtpMatch ? rtpMatch[1].trim() : '';
       if (!rtpName) {

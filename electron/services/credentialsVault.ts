@@ -1,5 +1,5 @@
 import { safeStorage } from 'electron';
-import fs from 'fs';
+import fsp from 'fs/promises';
 import path from 'path';
 import type { HostVaultSummary } from '../../shared/types';
 import { getStandardAppDirs } from './store';
@@ -13,6 +13,8 @@ export type VaultCredentialKey =
 type VaultData = Partial<Record<VaultCredentialKey, string>>;
 
 let cachedVault: VaultData | null = null;
+let loadPromise: Promise<VaultData> | null = null;
+let writeQueue: Promise<void> = Promise.resolve();
 
 function vaultFilePath(): string {
   return path.join(getStandardAppDirs().configDir, 'host-vault.bin');
@@ -20,53 +22,78 @@ function vaultFilePath(): string {
 
 function canEncrypt(): boolean {
   try {
-    return Boolean(safeStorage && typeof safeStorage.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable());
+    return Boolean(
+      safeStorage &&
+        typeof safeStorage.isEncryptionAvailable === 'function' &&
+        safeStorage.isEncryptionAvailable()
+    );
   } catch {
     return false;
   }
 }
 
-function loadVault(): VaultData {
+async function ensureVaultLoaded(): Promise<VaultData> {
   if (cachedVault) return cachedVault;
-  if (!canEncrypt()) {
-    cachedVault = {};
-    return cachedVault;
-  }
-  const file = vaultFilePath();
-  if (!fs.existsSync(file)) {
-    cachedVault = {};
-    return cachedVault;
-  }
-  try {
-    const encrypted = fs.readFileSync(file);
-    const decrypted = safeStorage.decryptString(encrypted);
-    cachedVault = JSON.parse(decrypted) as VaultData;
-  } catch {
-    cachedVault = {};
-  }
-  return cachedVault;
-}
+  if (loadPromise) return loadPromise;
 
-function saveVault(data: VaultData): void {
-  if (!canEncrypt()) {
-    throw new Error('OS credential encryption (safeStorage) is unavailable on this system.');
-  }
-  const file = vaultFilePath();
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const encrypted = safeStorage.encryptString(JSON.stringify(data));
-  fs.writeFileSync(file, encrypted, { mode: 0o600 });
-  if (process.platform !== 'win32') {
-    try {
-      fs.chmodSync(file, 0o600);
-    } catch {
-      // ignore on filesystems that don't support POSIX chmod
+  loadPromise = (async () => {
+    if (!canEncrypt()) {
+      cachedVault = {};
+      return cachedVault;
     }
+    const file = vaultFilePath();
+    try {
+      const encrypted = await fsp.readFile(file);
+      const decrypted = safeStorage.decryptString(encrypted);
+      cachedVault = JSON.parse(decrypted) as VaultData;
+    } catch {
+      cachedVault = {};
+    }
+    return cachedVault;
+  })();
+
+  try {
+    return await loadPromise;
+  } finally {
+    loadPromise = null;
   }
-  cachedVault = data;
 }
 
-export function getHostVaultSummary(): HostVaultSummary {
-  const data = loadVault();
+export async function initCredentialsVault(): Promise<void> {
+  await ensureVaultLoaded();
+}
+
+function scheduleVaultSave(data: VaultData): Promise<void> {
+  if (!canEncrypt()) {
+    return Promise.reject(
+      new Error('OS credential encryption (safeStorage) is unavailable on this system.')
+    );
+  }
+  const encrypted = safeStorage.encryptString(JSON.stringify(data));
+  cachedVault = data;
+
+  const job = async () => {
+    const file = vaultFilePath();
+    await fsp.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    const tmp = `${file}.tmp`;
+    await fsp.writeFile(tmp, encrypted, { mode: 0o600 });
+    if (process.platform !== 'win32') {
+      await fsp.chmod(tmp, 0o600).catch(() => undefined);
+    }
+    await fsp.rename(tmp, file);
+  };
+
+  const next = writeQueue.then(job, job);
+  writeQueue = next.catch(() => undefined);
+  return next;
+}
+
+export async function flushCredentialsVault(): Promise<void> {
+  await writeQueue;
+}
+
+export async function getHostVaultSummary(): Promise<HostVaultSummary> {
+  const data = await ensureVaultLoaded();
   return {
     encryptionAvailable: canEncrypt(),
     configuredHosts: {
@@ -78,23 +105,27 @@ export function getHostVaultSummary(): HostVaultSummary {
   };
 }
 
-export function getVaultCredential(key: VaultCredentialKey): string | undefined {
-  return loadVault()[key];
+export async function getVaultCredential(key: VaultCredentialKey): Promise<string | undefined> {
+  const data = await ensureVaultLoaded();
+  return data[key];
 }
 
-export function setVaultCredential(key: VaultCredentialKey, value: string): HostVaultSummary {
+export async function setVaultCredential(
+  key: VaultCredentialKey,
+  value: string
+): Promise<HostVaultSummary> {
   const trimmed = value.trim();
-  const data = { ...loadVault() };
+  const data = { ...(await ensureVaultLoaded()) };
   if (!trimmed) delete data[key];
   else data[key] = trimmed;
-  saveVault(data);
+  await scheduleVaultSave(data);
   return getHostVaultSummary();
 }
 
-export function clearVaultCredential(key: VaultCredentialKey): HostVaultSummary {
-  const data = { ...loadVault() };
+export async function clearVaultCredential(key: VaultCredentialKey): Promise<HostVaultSummary> {
+  const data = { ...(await ensureVaultLoaded()) };
   delete data[key];
-  if (canEncrypt()) saveVault(data);
+  if (canEncrypt()) await scheduleVaultSave(data);
   else cachedVault = data;
   return getHostVaultSummary();
 }

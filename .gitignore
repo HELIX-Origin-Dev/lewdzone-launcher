@@ -10,7 +10,7 @@ node_modules/
 dist/
 dist-electron/
 out/
-release/
+/release/
 book/
 mermaid.min.js
 mermaid-init.js
@@ -42,6 +42,7 @@ android/capacitor-cordova-android-plugins/
 *.mobileprovision
 
 # Logs, editor & OS artifacts
+logs/
 *.log
 npm-debug.log*
 .DS_Store

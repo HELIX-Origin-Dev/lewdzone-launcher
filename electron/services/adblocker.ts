@@ -172,7 +172,7 @@ function isCustomBlocked(url: string): string | null {
 export async function initAdBlocker(): Promise<void> {
   stats.enabled = getSettings().adBlockEnabled;
   const cacheDir = getStandardAppDirs().cacheDir;
-  fs.mkdirSync(cacheDir, { recursive: true });
+  await fs.promises.mkdir(cacheDir, { recursive: true });
   const cachePath = path.join(cacheDir, 'adblocker-engine.bin');
 
   try {

@@ -1,5 +1,5 @@
 import { execFile } from 'child_process';
-import fs from 'fs';
+import fsp from 'fs/promises';
 
 export interface AdbDevice {
   serial: string;
@@ -47,7 +47,12 @@ export async function installApkViaAdb(
   apkPath: string,
   serial?: string
 ): Promise<{ ok: boolean; message: string }> {
-  if (!apkPath || !fs.existsSync(apkPath)) {
+  if (!apkPath) {
+    return { ok: false, message: 'APK file not found on disk.' };
+  }
+  try {
+    await fsp.access(apkPath);
+  } catch {
     return { ok: false, message: 'APK file not found on disk.' };
   }
   const { available, devices } = await listAdbDevices();

@@ -1,7 +1,8 @@
 import { spawn } from 'child_process';
-import fs from 'fs';
+import fsp from 'fs/promises';
 import path from 'path';
 import sevenBin from '7zip-bin';
+import { getDirStatsInWorker, postProcessExtractInWorker } from '../workers/workerClient';
 
 function resolve7zaPath(): string {
   // Handle electron-builder ASAR unpacked path cleanly
@@ -14,120 +15,16 @@ export function isSupportedArchive(filePath: string): boolean {
   return /\.(?:zip|7z|rar|tar|gz|tgz|bz2|xz|001|part0*1\.rar)$/i.test(filePath);
 }
 
-/**
- * Restores Unix execute bits on macOS/Linux binaries & launchers after zip extraction.
- */
-function ensureUnixPermissions(rootDir: string): void {
-  if (process.platform === 'win32') return;
-  const stack = [rootDir];
-  while (stack.length) {
-    const cur = stack.pop()!;
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(cur, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      const full = path.join(cur, entry.name);
-      if (entry.isDirectory()) {
-        stack.push(full);
-      } else if (entry.isFile()) {
-        const lower = entry.name.toLowerCase();
-        const inMacOsBin = full.includes(`${path.sep}Contents${path.sep}MacOS${path.sep}`);
-        if (
-          inMacOsBin ||
-          lower.endsWith('.sh') ||
-          lower.endsWith('.appimage') ||
-          lower.endsWith('.x86_64') ||
-          lower.endsWith('.x86') ||
-          lower.endsWith('.bin')
-        ) {
-          try {
-            fs.chmodSync(full, 0o755);
-          } catch {
-            // ignore permission errors
-          }
-        }
-      }
-    }
-  }
-}
-
-/**
- * Validates that every extracted file resides strictly within `destDir` (anti Zip-Slip).
- */
-function assertSafeSubtree(rootDir: string): void {
-  const resolvedRoot = path.resolve(rootDir);
-  const stack = [resolvedRoot];
-  while (stack.length) {
-    const dir = stack.pop()!;
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-    for (const entry of entries) {
-      const full = path.resolve(dir, entry.name);
-      if (!full.startsWith(resolvedRoot + path.sep) && full !== resolvedRoot) {
-        throw new Error(`Unsafe archive path detected (Zip-Slip): ${entry.name}`);
-      }
-      if (entry.isSymbolicLink()) {
-        // Remove unexpected symlinks inside game archives for safety
-        fs.unlinkSync(full);
-      } else if (entry.isDirectory()) {
-        stack.push(full);
-      }
-    }
-  }
-}
-
-/**
- * If an archive extracts into a single wrapper directory (e.g. `installDir/GameName-v1.0/...`),
- * promote its contents up one level so `<libraryDir>/<slug>/` directly holds the game files.
- */
-function flattenSingleWrapperDir(destDir: string): void {
-  const entries = fs.readdirSync(destDir, { withFileTypes: true }).filter((e) => !e.name.startsWith('__MACOSX'));
-  if (entries.length !== 1 || !entries[0].isDirectory()) return;
-
-  const wrapperPath = path.join(destDir, entries[0].name);
-  const innerEntries = fs.readdirSync(wrapperPath);
-  // Only flatten if the wrapper actually holds multiple files or looks like a versioned container
-  if (innerEntries.length === 0) return;
-
-  // Rename wrapper to a temp name first in case an inner file shares the wrapper's exact name
-  const tempWrapper = path.join(destDir, `__lz_flatten_${Date.now()}`);
-  fs.renameSync(wrapperPath, tempWrapper);
-  for (const name of fs.readdirSync(tempWrapper)) {
-    const src = path.join(tempWrapper, name);
-    const dst = path.join(destDir, name);
-    if (fs.existsSync(dst)) {
-      fs.rmSync(dst, { recursive: true, force: true });
-    }
-    fs.renameSync(src, dst);
-  }
-  fs.rmSync(tempWrapper, { recursive: true, force: true });
-}
-
-export function computeDirectorySize(dir: string): number {
-  let total = 0;
-  const stack = [dir];
-  while (stack.length) {
-    const cur = stack.pop()!;
-    try {
-      for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
-        const full = path.join(cur, entry.name);
-        if (entry.isDirectory()) stack.push(full);
-        else if (entry.isFile()) total += fs.statSync(full).size;
-      }
-    } catch {
-      // ignore unreadable entries
-    }
-  }
-  return total;
+export async function computeDirectorySize(dir: string): Promise<number> {
+  const stats = await getDirStatsInWorker(dir);
+  return stats.totalBytes;
 }
 
 /**
  * Extracts `.zip`, `.7z`, `.rar`, or multi-part split archives via bundled `7za.exe`
- * with live percentage progress reporting and Zip-Slip path verification.
+ * with live percentage progress reporting and worker-thread Zip-Slip verification.
  */
-export function extractArchive(
+export async function extractArchive(
   archivePath: string,
   destDir: string,
   options?: {
@@ -135,10 +32,10 @@ export function extractArchive(
     onProgress?: (percent: number, detail: string) => void;
   }
 ): Promise<{ installDir: string; diskSizeBytes: number }> {
-  return new Promise((resolve, reject) => {
-    fs.mkdirSync(destDir, { recursive: true });
-    const bin = resolve7zaPath();
+  await fsp.mkdir(destDir, { recursive: true });
+  const bin = resolve7zaPath();
 
+  await new Promise<void>((resolve, reject) => {
     // `x`: extract with full paths, `-y`: overwrite all, `-bsp1`: route progress percentage to stdout
     const proc = spawn(bin, ['x', archivePath, `-o${destDir}`, '-y', '-bsp1'], {
       windowsHide: true,
@@ -159,7 +56,7 @@ export function extractArchive(
       const text = chunk.toString('utf8');
       const matches = [...text.matchAll(/(\d{1,3})%/g)];
       if (matches.length > 0) {
-        const pct = Math.min(100, parseInt(matches[matches.length - 1][1], 10));
+        const pct = Math.min(98, parseInt(matches[matches.length - 1][1], 10));
         options?.onProgress?.(pct, `Extracting archive (${pct}%)...`);
       }
     });
@@ -177,19 +74,23 @@ export function extractArchive(
       options?.signal?.removeEventListener('abort', onAbort);
       if (options?.signal?.aborted) return;
       if (code !== 0) {
-        reject(new Error(`Archive extraction failed (exit ${code}): ${stderrBuf.trim() || 'Corrupt or unsupported archive'}`));
+        reject(
+          new Error(
+            `Archive extraction failed (exit ${code}): ${stderrBuf.trim() || 'Corrupt or unsupported archive'}`
+          )
+        );
         return;
       }
-      try {
-        assertSafeSubtree(destDir);
-        flattenSingleWrapperDir(destDir);
-        ensureUnixPermissions(destDir);
-        const diskSizeBytes = computeDirectorySize(destDir);
-        options?.onProgress?.(100, 'Extraction complete');
-        resolve({ installDir: destDir, diskSizeBytes });
-      } catch (err) {
-        reject(err);
-      }
+      resolve();
     });
   });
+
+  if (options?.signal?.aborted) {
+    throw new Error('Extraction cancelled');
+  }
+
+  options?.onProgress?.(99, 'Verifying extracted files in background...');
+  const { diskSizeBytes } = await postProcessExtractInWorker(destDir);
+  options?.onProgress?.(100, 'Extraction complete');
+  return { installDir: destDir, diskSizeBytes };
 }

@@ -1,39 +1,13 @@
 import { BrowserWindow, session, shell } from 'electron';
 import { ChildProcess, spawn } from 'child_process';
-import fs from 'fs';
+import fsp from 'fs/promises';
 import path from 'path';
 import type { LibraryGame, MirrorPlatform, RunningGameState } from '../../shared/types';
+import { discoverLaunchTargetInWorker } from '../workers/workerClient';
 import { getLibraryGame, patchLibraryGame } from './store';
 import { attachAdBlockerToSession, hardenWindowAgainstAds } from './adblocker';
 import { hardenSessionPermissions } from './security';
 import { installApkViaAdb } from './androidBridge';
-
-const IGNORED_EXE_PATTERNS = [
-  /^unins\d*\.exe$/i,
-  /^uninstall.*\.exe$/i,
-  /^unitycrashhandler(?:32|64)?\.exe$/i,
-  /^crashreporter.*\.exe$/i,
-  /^ue4prereqsetup.*\.exe$/i,
-  /^vc_redist.*\.exe$/i,
-  /^dxsetup\.exe$/i,
-  /^pythonw?\.exe$/i,
-  /^zsync(?:make)?\.exe$/i,
-  /^notification_helper\.exe$/i,
-  /^chrome_proxy\.exe$/i,
-  /^elevate\.exe$/i,
-  /_console\.exe$/i,
-  /^setup\.exe$/i,
-];
-
-const IGNORED_DIRS = new Set([
-  'lib',
-  'renpy',
-  'redist',
-  '_commonredist',
-  '__macosx',
-  'locales',
-  'swiftshader',
-]);
 
 interface ActiveProcess {
   slug: string;
@@ -67,173 +41,16 @@ export function getRunningGames(): RunningGameState[] {
   }));
 }
 
-function isElfBinary(filePath: string): boolean {
-  try {
-    const fd = fs.openSync(filePath, 'r');
-    const buf = Buffer.alloc(4);
-    const bytes = fs.readSync(fd, buf, 0, 4, 0);
-    fs.closeSync(fd);
-    return bytes === 4 && buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46;
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Cross-platform, engine-aware launch target discovery for Windows, macOS, Linux, Android APKs, HTML, and CG packs.
+ * Cross-platform, engine-aware launch target discovery offloaded to the background worker thread.
  */
 export function discoverLaunchTarget(
   installDir: string,
   engineHint = '',
   titleHint = '',
   platformHint?: MirrorPlatform
-): { executablePath: string; executableType: LibraryGame['executableType'] } {
-  if (platformHint === 'cg') {
-    return { executablePath: installDir, executableType: 'cg' };
-  }
-
-  const winExes: { filePath: string; depth: number; size: number; name: string }[] = [];
-  const macApps: { filePath: string; depth: number; name: string }[] = [];
-  const macDmgs: { filePath: string; depth: number; name: string }[] = [];
-  const linuxBins: { filePath: string; depth: number; size: number; name: string; priority: number }[] = [];
-  const apks: { filePath: string; depth: number; name: string }[] = [];
-  const htmls: { filePath: string; depth: number; name: string }[] = [];
-
-  function walk(dir: string, depth: number): void {
-    if (depth > 4) return;
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const lower = entry.name.toLowerCase();
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (lower.endsWith('.app')) {
-          macApps.push({ filePath: full, depth, name: entry.name });
-          continue; // Don't recurse inside .app bundles
-        }
-        if (!IGNORED_DIRS.has(lower)) walk(full, depth + 1);
-      } else if (entry.isFile()) {
-        if (lower.endsWith('.apk')) {
-          apks.push({ filePath: full, depth, name: entry.name });
-        } else if (lower.endsWith('.dmg')) {
-          macDmgs.push({ filePath: full, depth, name: entry.name });
-        } else if (lower.endsWith('.exe') && !IGNORED_EXE_PATTERNS.some((rx) => rx.test(entry.name))) {
-          try {
-            winExes.push({ filePath: full, depth, size: fs.statSync(full).size, name: entry.name });
-          } catch {
-            // ignore
-          }
-        } else if (lower.endsWith('.appimage')) {
-          linuxBins.push({ filePath: full, depth, size: 0, name: entry.name, priority: 1 });
-        } else if (lower.endsWith('.sh') && !/uninstall/i.test(lower)) {
-          linuxBins.push({ filePath: full, depth, size: 0, name: entry.name, priority: 2 });
-        } else if (lower.endsWith('.x86_64') || lower.endsWith('.x86')) {
-          linuxBins.push({ filePath: full, depth, size: 0, name: entry.name, priority: 3 });
-        } else if (lower.endsWith('.html') || lower.endsWith('.htm')) {
-          htmls.push({ filePath: full, depth, name: entry.name });
-        } else if (process.platform === 'linux' && depth <= 2 && !path.extname(entry.name)) {
-          // Check extensionless Linux ELF binaries (Godot, Unity, Unreal)
-          if (isElfBinary(full)) {
-            try {
-              linuxBins.push({ filePath: full, depth, size: fs.statSync(full).size, name: entry.name, priority: 4 });
-            } catch {
-              // ignore
-            }
-          }
-        }
-      }
-    }
-  }
-
-  walk(installDir, 0);
-
-  // Android APK build
-  if (platformHint === 'android' || (apks.length > 0 && winExes.length === 0 && macApps.length === 0 && linuxBins.length === 0)) {
-    if (apks.length > 0) {
-      apks.sort((a, b) => a.depth - b.depth);
-      return { executablePath: apks[0].filePath, executableType: 'apk' };
-    }
-  }
-
-  const normalizedTitle = titleHint.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const eng = engineHint.toLowerCase();
-
-  // HTML / Twine game preference
-  if (
-    eng.includes('html') &&
-    htmls.length > 0
-  ) {
-    htmls.sort((a, b) => {
-      const aIndex = /^index\.html?$/i.test(a.name) ? -10 : 0;
-      const bIndex = /^index\.html?$/i.test(b.name) ? -10 : 0;
-      return a.depth + aIndex - (b.depth + bIndex);
-    });
-    return { executablePath: htmls[0].filePath, executableType: 'html' };
-  }
-
-  // macOS discovery
-  if (process.platform === 'darwin' || platformHint === 'mac') {
-    if (macApps.length > 0) {
-      macApps.sort((a, b) => a.depth - b.depth);
-      return { executablePath: macApps[0].filePath, executableType: 'native' };
-    }
-    if (macDmgs.length > 0) {
-      macDmgs.sort((a, b) => a.depth - b.depth);
-      return { executablePath: macDmgs[0].filePath, executableType: 'dmg' };
-    }
-    if (linuxBins.length > 0) {
-      linuxBins.sort((a, b) => a.depth * 10 + a.priority - (b.depth * 10 + b.priority));
-      return { executablePath: linuxBins[0].filePath, executableType: 'native' };
-    }
-  }
-
-  // Linux discovery
-  if (process.platform === 'linux' || platformHint === 'linux') {
-    if (linuxBins.length > 0) {
-      linuxBins.sort((a, b) => a.depth * 10 + a.priority - (b.depth * 10 + b.priority));
-      return { executablePath: linuxBins[0].filePath, executableType: 'native' };
-    }
-  }
-
-  // Windows discovery (also fallback if user downloaded a Windows build on Wine/Proton)
-  if (winExes.length > 0) {
-    const scoreExe = (e: (typeof winExes)[number]): number => {
-      let score = e.depth * 100;
-      const lower = e.name.toLowerCase();
-      const base = lower.replace(/\.exe$/, '').replace(/[^a-z0-9]/g, '');
-
-      if ((eng.includes('rpg') || eng.includes('wolf')) && (lower === 'game.exe' || lower === 'nw.exe')) {
-        score -= 80;
-      }
-      const dataDir = path.join(path.dirname(e.filePath), `${e.name.replace(/\.exe$/i, '')}_Data`);
-      if (fs.existsSync(dataDir)) score -= 90;
-      if (lower.endsWith('-win64-shipping.exe')) score -= 60;
-      if (normalizedTitle && base && (base.includes(normalizedTitle.slice(0, 6)) || normalizedTitle.includes(base))) {
-        score -= 70;
-      }
-      if (e.size > 500_000) score -= 15;
-      return score;
-    };
-
-    winExes.sort((a, b) => scoreExe(a) - scoreExe(b));
-    return { executablePath: winExes[0].filePath, executableType: 'native' };
-  }
-
-  // Fallback to HTML if present
-  if (htmls.length > 0) {
-    htmls.sort((a, b) => {
-      const aIndex = /^index\.html?$/i.test(a.name) ? -10 : 0;
-      const bIndex = /^index\.html?$/i.test(b.name) ? -10 : 0;
-      return a.depth + aIndex - (b.depth + bIndex);
-    });
-    return { executablePath: htmls[0].filePath, executableType: 'html' };
-  }
-
-  return { executablePath: '', executableType: 'native' };
+): Promise<{ executablePath: string; executableType: LibraryGame['executableType'] }> {
+  return discoverLaunchTargetInWorker(installDir, engineHint, titleHint, platformHint);
 }
 
 function finalizeSession(slug: string): void {
@@ -308,8 +125,17 @@ export async function launchLibraryGame(slug: string): Promise<{ ok: boolean; er
   }
 
   let exePath = game.executablePath;
-  if (!exePath || !fs.existsSync(exePath)) {
-    const discovered = discoverLaunchTarget(game.installDir, game.engine, game.title, game.platform);
+  let exeExists = false;
+  if (exePath) {
+    try {
+      await fsp.access(exePath);
+      exeExists = true;
+    } catch {
+      exeExists = false;
+    }
+  }
+  if (!exePath || !exeExists) {
+    const discovered = await discoverLaunchTarget(game.installDir, game.engine, game.title, game.platform);
     if (!discovered.executablePath) {
       return {
         ok: false,
@@ -378,22 +204,14 @@ export async function launchLibraryGame(slug: string): Promise<{ ok: boolean; er
         stdio: 'ignore',
       });
     } else if (process.platform !== 'win32' && exePath.toLowerCase().endsWith('.sh')) {
-      try {
-        fs.chmodSync(exePath, 0o755);
-      } catch {
-        // ignore
-      }
+      await fsp.chmod(exePath, 0o755).catch(() => undefined);
       proc = spawn('/bin/sh', [exePath], {
         cwd: path.dirname(exePath),
         stdio: 'ignore',
       });
     } else {
       if (process.platform !== 'win32') {
-        try {
-          fs.chmodSync(exePath, 0o755);
-        } catch {
-          // ignore
-        }
+        await fsp.chmod(exePath, 0o755).catch(() => undefined);
       }
       proc = spawn(exePath, [], {
         cwd: path.dirname(exePath),

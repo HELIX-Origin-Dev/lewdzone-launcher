@@ -25,8 +25,8 @@ interface ResolveContext {
 }
 
 // --- 1. Pixeldrain ---
-function getPixeldrainAuthHeader(): Record<string, string> {
-  const apiKey = getVaultCredential('pixeldrainApiKey');
+async function getPixeldrainAuthHeader(): Promise<Record<string, string>> {
+  const apiKey = await getVaultCredential('pixeldrainApiKey');
   if (!apiKey) return {};
   const b64 = Buffer.from(`:${apiKey}`, 'utf8').toString('base64');
   return { Authorization: `Basic ${b64}` };
@@ -38,7 +38,7 @@ async function resolvePixeldrain(url: string, ctx: ResolveContext): Promise<Reso
     return { kind: 'interactive', url, reason: 'Unrecognized Pixeldrain URL format' };
   }
   const fileId = m[1];
-  const authHeaders = getPixeldrainAuthHeader();
+  const authHeaders = await getPixeldrainAuthHeader();
 
   if (url.includes('/l/')) {
     const listRes = await fetch(`https://pixeldrain.com/api/list/${fileId}`, {
@@ -128,7 +128,7 @@ async function resolveGofile(url: string, ctx: ResolveContext): Promise<Resolved
   if (!m) return { kind: 'interactive', url, reason: 'Unrecognized Gofile URL format' };
   const contentId = m[1];
 
-  let token = getVaultCredential('gofileToken');
+  let token = await getVaultCredential('gofileToken');
   if (!token) {
     ctx.onStatus?.('Requesting anonymous Gofile guest session...');
     const accRes = await fetch('https://api.gofile.io/accounts', {
@@ -250,7 +250,7 @@ async function resolveAnonzip(url: string, ctx: ResolveContext): Promise<Resolve
 // --- 4. FileKnot (YetiShare) ---
 async function resolveFileKnot(url: string, ctx: ResolveContext): Promise<ResolvedStreamTarget> {
   ctx.onStatus?.('Loading FileKnot official mirror...');
-  const userCookie = getVaultCredential('fileknotCookie');
+  const userCookie = await getVaultCredential('fileknotCookie');
   const res = await fetch(url, {
     signal: ctx.signal,
     headers: { 'User-Agent': USER_AGENT, ...(userCookie ? { Cookie: userCookie } : {}) },
@@ -349,7 +349,7 @@ async function resolveFileKnot(url: string, ctx: ResolveContext): Promise<Resolv
 // --- 5. Transfaze (XFileSharing Pro) ---
 async function resolveTransfaze(url: string, ctx: ResolveContext): Promise<ResolvedStreamTarget> {
   ctx.onStatus?.('Loading Transfaze official mirror...');
-  const userCookie = getVaultCredential('transfazeCookie');
+  const userCookie = await getVaultCredential('transfazeCookie');
   const res = await fetch(url, {
     signal: ctx.signal,
     headers: { 'User-Agent': USER_AGENT, ...(userCookie ? { Cookie: userCookie } : {}) },

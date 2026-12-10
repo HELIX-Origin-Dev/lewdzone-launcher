@@ -20,7 +20,7 @@ import {
 import { formatBytes, formatPlaytime, formatShortDate, getPlatformLabel } from '@shared/format';
 import { useLauncher } from '@/context/LauncherContext';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+import { CoverOverlayBadges } from '@/components/ui/CoverOverlayBadges';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GamePropertiesModal } from '@/components/GamePropertiesModal';
@@ -294,22 +294,24 @@ export const LibraryPage: React.FC = () => {
                       <Gamepad2 size={32} />
                     </div>
                   )}
-                  <div className={styles.coverBadges}>
-                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                      <Badge tone="neutral">{game.engine || 'Game'}</Badge>
-                      {game.platform && (
-                        <Badge tone={game.platform === 'android' ? 'info' : 'neutral'}>
-                          {getPlatformLabel(game.platform)}
-                        </Badge>
-                      )}
-                      <Badge tone="neutral">v{game.installedVersion}</Badge>
-                    </div>
-                    {isRunning ? (
-                      <Badge tone="success">Running</Badge>
-                    ) : game.hasUpdate ? (
-                      <Badge tone="accent">Update: v{game.latestKnownVersion}</Badge>
-                    ) : null}
-                  </div>
+                  <CoverOverlayBadges
+                    left={[
+                      { key: 'engine', tone: 'neutral', label: game.engine || 'Game' },
+                      game.platform && {
+                        key: 'platform',
+                        tone: game.platform === 'android' ? 'info' : 'neutral',
+                        label: getPlatformLabel(game.platform),
+                      },
+                      { key: 'version', tone: 'neutral', label: `v${game.installedVersion}` },
+                    ]}
+                    right={[
+                      isRunning
+                        ? { key: 'running', tone: 'success', label: 'Running' }
+                        : game.hasUpdate
+                          ? { key: 'update', tone: 'accent', label: `Update: v${game.latestKnownVersion}` }
+                          : null,
+                    ]}
+                  />
                 </div>
 
                 <div className={styles.body}>

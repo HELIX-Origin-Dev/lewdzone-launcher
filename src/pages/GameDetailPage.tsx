@@ -129,15 +129,15 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
         <div className={styles.bannerInner}>
           <div className={styles.titleBlock}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {game.engine && <Badge tone="neutral">{game.engine}</Badge>}
-              {game.state && <Badge tone={getGameStateTone(game.state)}>{game.state}</Badge>}
-              {game.version && <Badge tone="accent">v{game.version}</Badge>}
+              {game.engine && <Badge overlay tone="neutral">{game.engine}</Badge>}
+              {game.state && <Badge overlay tone={getGameStateTone(game.state)}>{game.state}</Badge>}
+              {game.version && <Badge overlay tone="accent">v{game.version}</Badge>}
               {game.rating.votes > 0 && (
-                <Badge tone="warning">
+                <Badge overlay tone="warning">
                   <Star size={11} /> {game.rating.average.toFixed(2)} ({game.rating.votes})
                 </Badge>
               )}
-              {installed?.hasUpdate && <Badge tone="info">Update Available</Badge>}
+              {installed?.hasUpdate && <Badge overlay tone="info">Update Available</Badge>}
             </div>
 
             <h1>{game.title}</h1>

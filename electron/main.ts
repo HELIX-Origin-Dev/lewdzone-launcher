@@ -10,7 +10,7 @@ import {
   shell,
   Tray,
 } from 'electron';
-import fs from 'fs';
+import fsp from 'fs/promises';
 import path from 'path';
 import type {
   AppSettings,
@@ -48,6 +48,7 @@ import {
 import {
   cancelDownloadTask,
   clearFinishedDownloadTasks,
+  flushDownloadQueue,
   initDownloadManager,
   listDownloadTasks,
   onDownloadsChanged,
@@ -65,7 +66,9 @@ import { getAllMirrorHealth } from './services/mirrorHealth';
 import { checkRpgMakerRtp, installGameExtra } from './services/modInstaller';
 import {
   clearVaultCredential,
+  flushCredentialsVault,
   getHostVaultSummary,
+  initCredentialsVault,
   setVaultCredential,
   VaultCredentialKey,
 } from './services/credentialsVault';
@@ -84,15 +87,18 @@ import {
   stopRunningGame,
 } from './services/gameLauncher';
 import { computeDirectorySize } from './services/extractor';
+import { removeDirInWorker, shutdownFsWorker } from './workers/workerClient';
 import {
   clearPrivacyPin,
   createCollection,
   deleteCollection,
+  flushStore,
   getCollections,
   getLibraryGame,
   getLibraryGames,
   getSettings,
   hasPrivacyPin,
+  initStore,
   onCollectionsChanged,
   onLibraryChanged,
   patchLibraryGame,
@@ -101,6 +107,7 @@ import {
   updateSettings,
   upsertLibraryGame,
   verifyPrivacyPin,
+  waitForStoreReady,
 } from './services/store';
 
 let mainWindow: BrowserWindow | null = null;
@@ -122,7 +129,7 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 
-function resolveAppIconPath(): string | undefined {
+async function resolveAppIconPath(): Promise<string | undefined> {
   const rawRoot = path.join(__dirname, '..', '..');
   const unpackedRoot = rawRoot.replace('app.asar', 'app.asar.unpacked');
   const roots = unpackedRoot !== rawRoot ? [unpackedRoot, rawRoot] : [rawRoot];
@@ -133,7 +140,12 @@ function resolveAppIconPath(): string | undefined {
   for (const r of roots) {
     for (const rel of rels) {
       const full = path.join(r, rel);
-      if (fs.existsSync(full)) return full;
+      try {
+        await fsp.access(full);
+        return full;
+      } catch {
+        // try next candidate
+      }
     }
   }
   return undefined;
@@ -158,9 +170,9 @@ function triggerBossKeyAction(): void {
   }
 }
 
-function setupSystemTray(): void {
+async function setupSystemTray(): Promise<void> {
   if (appTray) return;
-  const iconPath = resolveAppIconPath();
+  const iconPath = await resolveAppIconPath();
   if (!iconPath) return;
   try {
     const img = nativeImage.createFromPath(iconPath);
@@ -226,12 +238,13 @@ async function createMainWindow(): Promise<void> {
   attachAdBlockerToSession(session.defaultSession);
 
   const isMac = process.platform === 'darwin';
+  const iconPath = await resolveAppIconPath();
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 880,
     minWidth: 900,
     minHeight: 620,
-    icon: resolveAppIconPath(),
+    icon: iconPath,
     frame: isMac ? true : false,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     backgroundColor: '#09090d',
@@ -308,10 +321,10 @@ function registerIpcHandlers(): void {
   ipcMain.handle('window:openWebGame', (_e, title: string, url: string) => {
     if (isSafeExternalHttpUrl(url)) openAdBlockedWebGame(title, url);
   });
-  ipcMain.handle('window:openFolder', (_e, folderPath: string) => {
+  ipcMain.handle('window:openFolder', async (_e, folderPath: string) => {
     if (!folderPath) return;
     try {
-      if (fs.statSync(folderPath).isDirectory()) {
+      if ((await fsp.stat(folderPath)).isDirectory()) {
         return shell.openPath(folderPath);
       }
     } catch {
@@ -328,8 +341,17 @@ function registerIpcHandlers(): void {
     const hostOS = detectHostOS(process.platform);
     const props: Array<'openFile' | 'openDirectory'> =
       hostOS === 'darwin' ? ['openFile', 'openDirectory'] : ['openFile'];
+    let resolvedDefault: string | undefined;
+    if (defaultDir) {
+      try {
+        await fsp.access(defaultDir);
+        resolvedDefault = defaultDir;
+      } catch {
+        resolvedDefault = undefined;
+      }
+    }
     const res = await dialog.showOpenDialog(mainWindow, {
-      defaultPath: defaultDir && fs.existsSync(defaultDir) ? defaultDir : undefined,
+      defaultPath: resolvedDefault,
       properties: props,
       filters: getExecutablePickerFilters(hostOS),
     });
@@ -348,7 +370,11 @@ function registerIpcHandlers(): void {
   ipcMain.handle('store:clearCache', () => clearStoreCache());
 
   // Downloads
-  ipcMain.handle('downloads:list', () => listDownloadTasks());
+  ipcMain.handle('downloads:list', async () => {
+    await waitForStoreReady();
+    await initDownloadManager();
+    return listDownloadTasks();
+  });
   ipcMain.handle('downloads:smartInstall', (_e, game: GameDetail, platform?: MirrorPlatform, variant?: string) =>
     startSmartInstall(game, platform || hostOSToMirrorPlatform(detectHostOS(process.platform)), variant)
   );
@@ -372,11 +398,18 @@ function registerIpcHandlers(): void {
   ipcMain.handle('downloads:getMirrorHealth', () => getAllMirrorHealth());
 
   // Library & Launcher
-  ipcMain.handle('library:list', () => getLibraryGames());
+  ipcMain.handle('library:list', async () => {
+    await waitForStoreReady();
+    return getLibraryGames();
+  });
   ipcMain.handle('library:getRunning', () => getRunningGames());
-  ipcMain.handle('library:launch', (_e, slug: string) => launchLibraryGame(slug));
+  ipcMain.handle('library:launch', async (_e, slug: string) => {
+    await waitForStoreReady();
+    return launchLibraryGame(slug);
+  });
   ipcMain.handle('library:stop', (_e, slug: string) => stopRunningGame(slug));
-  ipcMain.handle('library:toggleFavorite', (_e, slug: string) => {
+  ipcMain.handle('library:toggleFavorite', async (_e, slug: string) => {
+    await waitForStoreReady();
     const existing = getLibraryGame(slug);
     if (!existing) return null;
     return patchLibraryGame(slug, { favorite: !existing.favorite });
@@ -398,37 +431,55 @@ function registerIpcHandlers(): void {
   ipcMain.handle('library:setGameCollections', (_e, slug: string, collectionIds: string[]) =>
     patchLibraryGame(slug, { collections: collectionIds })
   );
-  ipcMain.handle('library:listCollections', () => getCollections());
-  ipcMain.handle('library:createCollection', (_e, name: string, color?: string) =>
-    createCollection(name, color)
-  );
-  ipcMain.handle('library:deleteCollection', (_e, id: string) => deleteCollection(id));
-  ipcMain.handle('library:detectSavePaths', (_e, slug: string) => {
+  ipcMain.handle('library:listCollections', async () => {
+    await waitForStoreReady();
+    return getCollections();
+  });
+  ipcMain.handle('library:createCollection', async (_e, name: string, color?: string) => {
+    await waitForStoreReady();
+    return createCollection(name, color);
+  });
+  ipcMain.handle('library:deleteCollection', async (_e, id: string) => {
+    await waitForStoreReady();
+    return deleteCollection(id);
+  });
+  ipcMain.handle('library:detectSavePaths', async (_e, slug: string) => {
+    await waitForStoreReady();
     const g = getLibraryGame(slug);
     return g ? detectGameSavePaths(g) : [];
   });
-  ipcMain.handle('library:listSaveBackups', (_e, slug: string) => listSaveBackups(slug));
-  ipcMain.handle('library:backupSaves', (_e, slug: string, label?: string) =>
-    backupGameSaves(slug, label)
-  );
-  ipcMain.handle('library:restoreSaveBackup', (_e, slug: string, backupId: string) =>
-    restoreSaveBackup(slug, backupId)
-  );
-  ipcMain.handle('library:deleteSaveBackup', (_e, slug: string, backupId: string) =>
-    deleteSaveBackup(slug, backupId)
-  );
-  ipcMain.handle('library:checkRpgMakerRtp', (_e, slug: string) => checkRpgMakerRtp(slug));
-  ipcMain.handle('library:uninstall', (_e, slug: string, deleteFiles: boolean) => {
+  ipcMain.handle('library:listSaveBackups', async (_e, slug: string) => {
+    await waitForStoreReady();
+    return listSaveBackups(slug);
+  });
+  ipcMain.handle('library:backupSaves', async (_e, slug: string, label?: string) => {
+    await waitForStoreReady();
+    return backupGameSaves(slug, label);
+  });
+  ipcMain.handle('library:restoreSaveBackup', async (_e, slug: string, backupId: string) => {
+    await waitForStoreReady();
+    return restoreSaveBackup(slug, backupId);
+  });
+  ipcMain.handle('library:deleteSaveBackup', async (_e, slug: string, backupId: string) => {
+    await waitForStoreReady();
+    return deleteSaveBackup(slug, backupId);
+  });
+  ipcMain.handle('library:checkRpgMakerRtp', async (_e, slug: string) => {
+    await waitForStoreReady();
+    return checkRpgMakerRtp(slug);
+  });
+  ipcMain.handle('library:uninstall', async (_e, slug: string, deleteFiles: boolean) => {
+    await waitForStoreReady();
     const existing = getLibraryGame(slug);
     stopRunningGame(slug);
-    if (deleteFiles && existing?.installDir && fs.existsSync(existing.installDir)) {
-      fs.rmSync(existing.installDir, { recursive: true, force: true });
+    if (deleteFiles && existing?.installDir) {
+      await removeDirInWorker(existing.installDir);
     }
     removeLibraryGame(slug);
   });
   ipcMain.handle(
     'library:importLocal',
-    (
+    async (
       _e,
       payload: {
         title: string;
@@ -439,10 +490,15 @@ function registerIpcHandlers(): void {
         version?: string;
       }
     ) => {
+      await waitForStoreReady();
       const slug = slugifyTitle(payload.title);
-      const diskSizeBytes = fs.existsSync(payload.installDir)
-        ? computeDirectorySize(payload.installDir)
-        : 0;
+      let diskSizeBytes = 0;
+      try {
+        await fsp.access(payload.installDir);
+        diskSizeBytes = await computeDirectorySize(payload.installDir);
+      } catch {
+        diskSizeBytes = 0;
+      }
       return upsertLibraryGame({
         slug,
         title: payload.title,
@@ -462,6 +518,7 @@ function registerIpcHandlers(): void {
     }
   );
   ipcMain.handle('library:checkUpdates', async () => {
+    await waitForStoreReady();
     const games = getLibraryGames();
     let checked = 0;
     let updatesFound = 0;
@@ -495,8 +552,12 @@ function registerIpcHandlers(): void {
   });
 
   // Settings, Host Credentials Vault & AdBlocker
-  ipcMain.handle('settings:get', () => getSettings());
-  ipcMain.handle('settings:update', (_e, patch: Partial<AppSettings>) => {
+  ipcMain.handle('settings:get', async () => {
+    await waitForStoreReady();
+    return getSettings();
+  });
+  ipcMain.handle('settings:update', async (_e, patch: Partial<AppSettings>) => {
+    await waitForStoreReady();
     const updated = updateSettings(patch);
     if (typeof patch.adBlockEnabled === 'boolean') {
       setAdBlockEnabled(patch.adBlockEnabled);
@@ -506,10 +567,22 @@ function registerIpcHandlers(): void {
     }
     return updated;
   });
-  ipcMain.handle('privacy:hasPin', () => hasPrivacyPin());
-  ipcMain.handle('privacy:setPin', (_e, pin: string) => setPrivacyPin(pin));
-  ipcMain.handle('privacy:verifyPin', (_e, pin: string) => verifyPrivacyPin(pin));
-  ipcMain.handle('privacy:clearPin', () => clearPrivacyPin());
+  ipcMain.handle('privacy:hasPin', async () => {
+    await waitForStoreReady();
+    return hasPrivacyPin();
+  });
+  ipcMain.handle('privacy:setPin', async (_e, pin: string) => {
+    await waitForStoreReady();
+    return setPrivacyPin(pin);
+  });
+  ipcMain.handle('privacy:verifyPin', async (_e, pin: string) => {
+    await waitForStoreReady();
+    return verifyPrivacyPin(pin);
+  });
+  ipcMain.handle('privacy:clearPin', async () => {
+    await waitForStoreReady();
+    return clearPrivacyPin();
+  });
   ipcMain.handle('privacy:triggerBossKey', () => triggerBossKeyAction());
 
   ipcMain.handle('vault:getSummary', () => getHostVaultSummary());
@@ -524,7 +597,6 @@ function registerIpcHandlers(): void {
 }
 
 app.whenReady().then(async () => {
-  initDownloadManager();
   registerIpcHandlers();
   onDownloadsChanged((all) => broadcast('downloads:updated', all));
   onLibraryChanged((games) => broadcast('library:updated', games));
@@ -532,8 +604,16 @@ app.whenReady().then(async () => {
   onRunningGamesChanged((running) => broadcast('library:running', running));
   onAdBlockStats((stats) => broadcast('adblock:updated', stats));
 
+  // Hydrate persisted store, encrypted vault, and queue in background while UI initializes in-memory immediately
+  void initStore().then(() =>
+    initDownloadManager().then(() => {
+      broadcast('downloads:updated', listDownloadTasks());
+    })
+  );
+  void initCredentialsVault();
+
   await createMainWindow();
-  setupSystemTray();
+  await setupSystemTray();
 
   // Boss Key global shortcut (Ctrl+Shift+B): instantly blur covers & hide/minimize launcher
   try {
@@ -543,7 +623,22 @@ app.whenReady().then(async () => {
   }
 
   // Initialize EasyList/EasyPrivacy asynchronously so startup stays snappy
-  void initAdBlocker();
+  void waitForStoreReady().then(() => initAdBlocker());
+});
+
+let cleanedUpOnQuit = false;
+app.on('will-quit', (event) => {
+  if (cleanedUpOnQuit) return;
+  event.preventDefault();
+  cleanedUpOnQuit = true;
+  void Promise.allSettled([
+    flushStore(),
+    flushDownloadQueue(),
+    flushCredentialsVault(),
+    shutdownFsWorker(),
+  ]).finally(() => {
+    app.quit();
+  });
 });
 
 app.on('before-quit', () => {

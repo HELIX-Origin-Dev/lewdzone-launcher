@@ -1,0 +1,27 @@
+.topScrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 8px 8px 22px;
+  background: linear-gradient(180deg, rgba(8, 9, 14, 0.74) 0%, transparent 100%);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rightGroup {
+  justify-content: flex-end;
+  flex-shrink: 0;
+}

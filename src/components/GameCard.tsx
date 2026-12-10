@@ -3,7 +3,7 @@ import { CheckCircle2, Eye } from 'lucide-react';
 import type { GameSummary } from '@shared/types';
 import { getGameStateTone } from '@shared/format';
 import { useLauncher } from '@/context/LauncherContext';
-import { Badge } from '@/components/ui/Badge';
+import { CoverOverlayBadges } from '@/components/ui/CoverOverlayBadges';
 import styles from './GameCard.module.scss';
 
 export interface GameCardProps {
@@ -50,25 +50,21 @@ export const GameCard: React.FC<GameCardProps> = ({ game, compact = false, listM
             className={`${styles.cover} ${blurred ? styles.blurred : ''}`}
           />
         )}
-        <div className={styles.topBadges}>
-          <div style={{ display: 'flex', gap: 5 }}>
-            {game.engine && (
-              <Badge overlay tone="neutral">
-                {game.engine}
-              </Badge>
-            )}
-            {installed && (
-              <Badge overlay tone="success">
-                <CheckCircle2 size={11} /> Installed
-              </Badge>
-            )}
-          </div>
-          {game.state && (
-            <Badge overlay tone={getGameStateTone(game.state)}>
-              {game.state}
-            </Badge>
-          )}
-        </div>
+        <CoverOverlayBadges
+          left={[
+            game.engine && { key: 'engine', tone: 'neutral', label: game.engine },
+            installed && {
+              key: 'installed',
+              tone: 'success',
+              label: (
+                <>
+                  <CheckCircle2 size={11} /> Installed
+                </>
+              ),
+            },
+          ]}
+          right={[game.state && { key: 'state', tone: getGameStateTone(game.state), label: game.state }]}
+        />
 
         {(game.views || images.length > 1) && (
           <div className={styles.bottomOverlay}>
