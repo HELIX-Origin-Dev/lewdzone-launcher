@@ -63,6 +63,7 @@ export interface HomeData {
   popular: GameSummary[];
   recentlyUpdated: GameSummary[];
   newGames: GameSummary[];
+  discordUrl?: string;
 }
 
 export interface MirrorLink {

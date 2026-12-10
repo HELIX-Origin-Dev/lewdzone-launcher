@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import styles from './DiscoverPage.module.scss';
 
 export const DiscoverPage: React.FC = () => {
-  const { openGame, navigate, catalogQuery, settings } = useLauncher();
+  const { openGame, navigate, catalogQuery, settings, syncDiscordUrl } = useLauncher();
   const [data, setData] = useState<HomeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +22,7 @@ export const DiscoverPage: React.FC = () => {
     try {
       const res = await window.lz.store.getHome(force);
       setData(res);
+      syncDiscordUrl(res.discordUrl);
     } catch (err: any) {
       setError(err?.message || 'Failed to load LewdZone storefront.');
     } finally {

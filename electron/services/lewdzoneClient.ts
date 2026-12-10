@@ -9,6 +9,7 @@ import {
   parseCatalogTagsHtml,
   parseGameDetailHtml,
   parseHomeFeaturedHtml,
+  parseSiteDiscordUrl,
 } from '../../shared/lewdzoneParser';
 import { getStandardAppDirs } from './store';
 
@@ -74,6 +75,7 @@ export async function getHomeData(forceRefresh = false): Promise<HomeData> {
     popular: popCatalog.games.slice(0, 12),
     recentlyUpdated: recentCatalog.games.slice(0, 12),
     newGames: newCatalog.games.slice(0, 12),
+    discordUrl: parseSiteDiscordUrl(homeHtml),
   };
 
   cache.set(key, data, 5 * 60 * 1000);

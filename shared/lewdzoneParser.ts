@@ -10,6 +10,7 @@ import type {
   TagItem,
 } from './types';
 import { getHostMeta } from './hosts';
+import { normalizeDiscordInviteUrl } from './links';
 import { decodeTransferToken, extractTokenFromHref } from './transfer';
 
 export const LEWDZONE_BASE_URL = 'https://lewdzone.com';
@@ -165,6 +166,46 @@ export function buildCatalogUrl(query: CatalogQuery): { page: number; url: strin
   const qs = params.toString();
   const pathPart = page > 1 ? `/games/page/${page}/` : '/games/';
   return { page, url: `${LEWDZONE_BASE_URL}${pathPart}${qs ? `?${qs}` : ''}` };
+}
+
+const DISCORD_SKIP_CONTAINER_SELECTOR =
+  '.item.games, .post-content, .entry-content, .comments, article, .related';
+
+const DISCORD_SCOPE_SELECTORS = [
+  'header a[href], nav a[href], .navbar a[href], .dropdown-menu a[href], .sub-menu a[href], .menu a[href], .site-header a[href]',
+  'footer a[href], .site-footer a[href]',
+  'a[href]',
+];
+
+/**
+ * Extracts and validates the official LewdZone Discord invite link from site chrome
+ * (navigation / More dropdown, footer, or non-game page fallback).
+ */
+export function parseSiteDiscordUrl(html: string): string | undefined {
+  const $ = cheerio.load(html);
+  for (const selector of DISCORD_SCOPE_SELECTORS) {
+    let firstValid: string | undefined;
+    let preferredValid: string | undefined;
+
+    $(selector).each((_, el) => {
+      if (preferredValid) return;
+      const $el = $(el);
+      if ($el.closest(DISCORD_SKIP_CONTAINER_SELECTOR).length > 0) return;
+
+      const normalized = normalizeDiscordInviteUrl($el.attr('href'));
+      if (!normalized) return;
+
+      if (!firstValid) firstValid = normalized;
+      const hintText = `${$el.text()} ${$el.attr('title') || ''} ${$el.attr('aria-label') || ''}`.toLowerCase();
+      if (hintText.includes('discord') || $el.find('.fa-discord').length > 0) {
+        preferredValid = normalized;
+      }
+    });
+
+    if (preferredValid) return preferredValid;
+    if (firstValid) return firstValid;
+  }
+  return undefined;
 }
 
 export function parseHomeFeaturedHtml(homeHtml: string, fallbackPopular: GameSummary[]): GameSummary[] {

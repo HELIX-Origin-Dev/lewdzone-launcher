@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Bell,
+  ExternalLink,
   FolderCog,
   KeyRound,
   Lock,
+  MessageSquare,
   Palette,
   RotateCcw,
   Server,
@@ -15,9 +18,11 @@ import {
 } from 'lucide-react';
 import type { AccentPreset, HostVaultSummary, PlatformFilter } from '@shared/types';
 import { DEFAULT_MIRROR_PRIORITY, getHostMeta } from '@shared/hosts';
+import { LAUNCHER_ISSUES_URL, LEWDZONE_DISCORD_DISCLAIMER } from '@shared/links';
 import { useLauncher } from '@/context/LauncherContext';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { DiscordButton } from '@/components/ui/DiscordButton';
 import styles from './SettingsPage.module.scss';
 
 type VaultKey = 'pixeldrainApiKey' | 'gofileToken' | 'fileknotCookie' | 'transfazeCookie';
@@ -542,6 +547,50 @@ export const SettingsPage: React.FC = () => {
           >
             <Trash2 size={13} /> Clear Cache
           </Button>
+        </div>
+      </section>
+
+      <section className={styles.card}>
+        <h2>
+          <MessageSquare size={16} /> Community &amp; Disclaimer
+        </h2>
+
+        <div className={styles.disclaimerBox}>
+          <AlertTriangle size={16} className={styles.disclaimerIcon} />
+          <div>
+            <strong>Independent Third-Party Client</strong>
+            <p>{LEWDZONE_DISCORD_DISCLAIMER}</p>
+          </div>
+        </div>
+
+        <div className={styles.row}>
+          <div className={styles.rowInfo}>
+            <strong>Official LewdZone Discord</strong>
+            <span>
+              Linked solely for accessing LewdZone&apos;s community service—launcher questions belong on GitHub Issues unless LewdZone grants direct consent.
+            </span>
+          </div>
+          <div className={styles.communityActions}>
+            <DiscordButton variant="solid" size="sm" label="Join LewdZone Discord" />
+          </div>
+        </div>
+
+        <div className={styles.row}>
+          <div className={styles.rowInfo}>
+            <strong>LewdZone Launcher Support</strong>
+            <span>
+              Report launcher bugs, download errors, or feature requests directly to the HELIX Origin maintainers.
+            </span>
+          </div>
+          <div className={styles.communityActions}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void window.lz.window.openExternal(LAUNCHER_ISSUES_URL)}
+            >
+              <ExternalLink size={13} /> Open GitHub Issues
+            </Button>
+          </div>
         </div>
       </section>
     </div>

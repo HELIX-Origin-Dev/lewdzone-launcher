@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+- Added a styled **LewdZone Official Discord** button/badge (`shared/links.ts`, `src/components/ui/DiscordButton.tsx`) in the Sidebar and Settings **Community & Disclaimer** card that dynamically resolves the Discord invite link from LewdZone's site navigation (`parseSiteDiscordUrl` with strict Discord invite validation and built-in fallback `https://discord.com/invite/yWuYPHM`), plus matching Discord badges/buttons and non-affiliation disclaimers in `README.md`, `docs/index.md`, and `docs/user/troubleshooting.md`.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
@@ -54,7 +59,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Propagated optional Credentials Vault cookies across multi-step FileKnot and Transfaze resolution requests.
 - Cleaned stale queue IDs on download removal/clear and unified all UI accent styles onto live `--lz-accent*` CSS custom properties.
 
-[Unreleased]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases/tag/v0.1.0

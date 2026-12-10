@@ -9,6 +9,7 @@
   <a href="https://lewdzone-launcher.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lewdzone-launcher/pages.yml?branch=main&amp;label=Docs&amp;style=flat-square&amp;labelColor=090b12" alt="Docs" height="22" /></a>
   <a href="https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases"><img src="https://img.shields.io/github/v/release/HELIX-Origin-Dev/lewdzone-launcher?display_name=tag&amp;label=Release&amp;style=flat-square&amp;labelColor=090b12&amp;color=f43f5e" alt="Release" height="22" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=flat-square&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
+  <a href="https://discord.com/invite/yWuYPHM"><img src="https://img.shields.io/badge/LewdZone%20Discord-Community-5865F2?style=flat-square&amp;labelColor=090b12&amp;logo=discord&amp;logoColor=white" alt="LewdZone Official Discord" height="22" /></a>
 </p>
 
 A clean, modern desktop game storefront, multi-host download manager, and game library launcher powered by [LewdZone.com](https://lewdzone.com/) — with zero accounts required, automated transfer link handling, built-in AdShield protection, automatic archive extraction, and engine-aware launching.
@@ -103,6 +104,12 @@ npm run clean::dist             # Clean dist/, dist-electron/, release/
 
 Full modular **User Guide** and **Developer Guide** documentation lives in [`docs/`](./docs/) and publishes via mdBook to **[lewdzone-launcher.helix-origin.club](https://lewdzone-launcher.helix-origin.club/)**.
 
-## Disclaimer
+## Community & Disclaimer
 
-This is an independent, open-source third-party desktop client built to provide a clean, ad-safe interface for browsing public pages on LewdZone.com. It is not affiliated with or endorsed by LewdZone. Please support indie game developers directly via their official links (Patreon, Itch.io, Steam, etc.) shown on every game page.
+This is an independent, open-source third-party desktop client built to provide a clean, ad-safe interface for browsing public pages on LewdZone.com. It is **not associated with or endorsed by LewdZone**. Please support indie game developers directly via their official links (Patreon, Itch.io, Steam, etc.) shown on every game page.
+
+<p>
+  <a href="https://discord.com/invite/yWuYPHM"><img src="https://img.shields.io/badge/Join%20LewdZone%20Discord-Official%20Server-5865F2?style=flat-square&amp;labelColor=090b12&amp;logo=discord&amp;logoColor=white" alt="Join Official LewdZone Discord" height="22" /></a>
+</p>
+
+> **Support Notice:** We are not associated with LewdZone at all, and **no support for LewdZone Launcher will be provided in the official LewdZone Discord without their direct consent**. The invite link above is included solely because this project provides a launcher for their service. For launcher bugs, questions, or feature requests, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues/new/choose).

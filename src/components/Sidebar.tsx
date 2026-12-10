@@ -10,6 +10,7 @@ import {
   Star,
 } from 'lucide-react';
 import { useLauncher } from '@/context/LauncherContext';
+import { DiscordButton } from '@/components/ui/DiscordButton';
 import { formatSpeed } from '@shared/format';
 import styles from './Sidebar.module.scss';
 
@@ -141,6 +142,9 @@ export const Sidebar: React.FC = () => {
       )}
 
       <div className={styles.section}>
+        <div className={styles.communityWrap}>
+          <DiscordButton variant="sidebar" size="sm" label="LewdZone Discord" />
+        </div>
         <button
           className={`${styles.navItem} ${view === 'settings' ? styles.active : ''}`}
           onClick={() => navigate('settings')}

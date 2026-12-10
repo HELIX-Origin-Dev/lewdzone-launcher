@@ -12,6 +12,7 @@ import type {
   RunningGameState,
   TagItem,
 } from '@shared/types';
+import { LEWDZONE_DISCORD_URL, normalizeDiscordInviteUrl } from '@shared/links';
 import { CURATED_TAGS } from '@shared/tags';
 import {
   HostOS,
@@ -50,6 +51,8 @@ interface LauncherContextValue {
   hostOS: HostOS;
   preferredMirrorPlatform: MirrorPlatform;
   adblockStats: AdBlockStats;
+  discordUrl: string;
+  syncDiscordUrl: (url?: string) => void;
   locked: boolean;
   unlockApp: () => void;
   lockApp: () => void;
@@ -101,6 +104,7 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [hostOS, setHostOS] = useState<HostOS>('win32');
   const [adblockStats, setAdblockStats] = useState<AdBlockStats>(DEFAULT_ADBLOCK);
+  const [discordUrl, setDiscordUrl] = useState<string>(LEWDZONE_DISCORD_URL);
   const [locked, setLocked] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -299,6 +303,11 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const runningSlugs = useMemo(() => new Set(runningGames.map((r) => r.slug)), [runningGames]);
 
+  const syncDiscordUrl = useCallback((url?: string) => {
+    const valid = normalizeDiscordInviteUrl(url);
+    if (valid) setDiscordUrl(valid);
+  }, []);
+
   const refreshCatalogTags = useCallback(async () => {
     const tags = await window.lz.store.getTags(true);
     if (tags.length > 0) {
@@ -341,6 +350,8 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     hostOS,
     preferredMirrorPlatform,
     adblockStats,
+    discordUrl,
+    syncDiscordUrl,
     locked,
     unlockApp: () => setLocked(false),
     lockApp: () => setLocked(true),

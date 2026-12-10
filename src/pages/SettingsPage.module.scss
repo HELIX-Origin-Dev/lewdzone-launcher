@@ -215,3 +215,41 @@
   color: #fca5a5;
   text-decoration: line-through;
 }
+
+.disclaimerBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: $radius-md;
+  background: $warning-muted;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: $text-primary;
+
+  strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 3px;
+    color: #fcd34d;
+  }
+
+  p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: $text-secondary;
+  }
+}
+
+.disclaimerIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: $warning;
+}
+
+.communityActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}

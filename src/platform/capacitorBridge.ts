@@ -25,6 +25,7 @@ import {
   parseCatalogTagsHtml,
   parseGameDetailHtml,
   parseHomeFeaturedHtml,
+  parseSiteDiscordUrl,
 } from '@shared/lewdzoneParser';
 import { CURATED_TAGS } from '@shared/tags';
 import { getHostMeta } from '@shared/hosts';
@@ -478,6 +479,7 @@ export function installCapacitorBridge(): void {
           popular: popCatalog.games.slice(0, 12),
           recentlyUpdated: recentCatalog.games.slice(0, 12),
           newGames: newCatalog.games.slice(0, 12),
+          discordUrl: parseSiteDiscordUrl(homeHtml),
         };
         setCached('home', data, 5 * 60 * 1000);
         return data;

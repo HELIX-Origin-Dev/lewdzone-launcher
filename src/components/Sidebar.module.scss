@@ -194,3 +194,11 @@
   background: linear-gradient(90deg, $accent 0%, $accent-soft 100%);
   transition: width 240ms ease;
 }
+
+.communityWrap {
+  margin-bottom: 4px;
+
+  @media (max-width: 768px) {
+    display: none;
+  }
+}
