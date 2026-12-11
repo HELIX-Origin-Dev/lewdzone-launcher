@@ -42,7 +42,6 @@ export interface HostMeta {
 1. Register the host with `tier: 'native'` in `shared/hosts.ts`.
 2. Add a resolver function in `electron/services/hostResolvers.ts` returning `ResolvedDownload` (`directUrl`, `fileName`, `fileSize`, optional `headers`, optional `expectedSha256` / `expectedMd5`, or `megaFile`).
 3. If the host supports optional user tokens/cookies, add the key to `VaultCredentialKey` in `electron/services/credentialsVault.ts` and read it via `getVaultCredential()`.
-4. Optionally mirror the mobile resolver in `src/platform/mobileResolvers.ts` using `CapacitorHttp`.
 
 ### Adding a New Tier 2 Interactive Host
 1. Register the host with `tier: 'interactive'` and its legitimate download/CDN hostnames in `allowedDomains` inside `shared/hosts.ts`.

@@ -9,7 +9,6 @@
 - [Downloads, Mirrors & Cloud Hosts](./user/downloads-and-mirrors.md)
 - [Game Library, Saves & Mods](./user/library-and-saves.md)
 - [Privacy, AdShield & Customization](./user/privacy-and-security.md)
-- [Android Companion App](./user/android-companion.md)
 - [Troubleshooting & FAQ](./user/troubleshooting.md)
 
 # Developer Guide
@@ -19,5 +18,4 @@
 - [Scraping & Transfer Protocol](./developer/scraping-and-transfer-protocol.md)
 - [Download Engine & Host Resolvers](./developer/download-engine-and-hosts.md)
 - [UI Architecture & Modular SCSS](./developer/ui-and-modular-scss.md)
-- [Android Capacitor Bridge & Native Plugin](./developer/android-capacitor-bridge.md)
 - [Cross-OS Security, Signing & Release CI](./developer/security-and-ci-release.md)

@@ -131,59 +131,9 @@ jobs:
             release/*.blockmap
           if-no-files-found: ignore
 
-  android-apk:
-    name: Package (Android APK)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Setup Java 21
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: gradle
-          cache-dependency-path: android/**/*.gradle*
-
-      - name: Accept Android SDK licenses
-        run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
-          fi
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-
-      - name: Install dependencies
-        run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-
-      - name: Build & Package Android APK
-        env:
-          PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-        run: npm run build::package::android
-
-      - name: Upload Android APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: lewdzone-launcher-Android
-          path: release/*.apk
-          if-no-files-found: ignore
-
   draft-release:
     name: Publish Draft GitHub Release
-    needs: [package, android-apk]
+    needs: [package]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

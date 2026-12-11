@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Removed
+- **Remote Library tab from Profile**: the Profile view no longer carries a separate Remote Library tab.
+- **Android app support**: the Capacitor Android companion app, its build/release job, and bundled platform bridges are dropped (untestable locally and a growing clutter/conflict surface as desktop features expand). Desktop support for Android *games* (`.apk` downloads and ADB sideloading to phones/emulators from Windows/macOS/Linux) is unaffected.
+
 ## [0.5.0] - 2026-12-11
 
 ### Added

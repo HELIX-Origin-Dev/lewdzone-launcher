@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Scoped app-private directories only (Android 10+ Scoped Storage compliant) -->
-    <external-files-path name="lz_downloads" path="Download/LewdZone/" />
-    <files-path name="lz_internal" path="Downloads/LewdZone/" />
-    <cache-path name="lz_cache" path="." />
-</paths>
