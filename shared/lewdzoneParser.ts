@@ -144,6 +144,32 @@ function extractBalancedJson(text: string, marker: string): unknown | null {
   return null;
 }
 
+/** Display label for the `data-engine` values used by the site's .lz-eng span. */
+function engineLabelFromDataAttr(value: string): string {
+  switch (value.trim().toLowerCase()) {
+    case 'renpy':
+    case 'ren-py':
+      return "Ren'Py";
+    case 'rpgm':
+    case 'rpg-maker':
+    case 'rpgmakermv':
+    case 'rpgmakermz':
+      return 'RPGM';
+    case 'unity':
+      return 'Unity';
+    case 'godot':
+      return 'Godot';
+    case 'html':
+      return 'HTML';
+    case 'wolf':
+    case 'wolfrpg':
+    case 'wolf-rpg':
+      return 'Wolf RPG';
+    default:
+      return '';
+  }
+}
+
 function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
   const $card = $(el);
   const href =
@@ -157,8 +183,16 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
   const $img = $card.find('img.gc-img, img[data-cover], img').first();
   const coverUrl = resolveLewdZoneUrl($img.attr('src') || $img.attr('data-src') || '');
 
+  // The title link embeds the engine as <span class="lz-eng">Ren'Py</span> Title.
+  // Extract it as the engine badge and exclude it from the display title.
+  const $engineSpan = $card.find('a.gc-title .lz-eng').first();
+  const engineFromTitle =
+    cleanText($engineSpan.text()) || engineLabelFromDataAttr($engineSpan.attr('data-engine') || '');
+  const $titleClone = $card.find('a.gc-title').first().clone();
+  $titleClone.find('.lz-eng').remove();
+
   const title =
-    cleanText($card.find('a.gc-title').first().text()) ||
+    cleanText($titleClone.text()) ||
     cleanText($card.find('a.gc-cover').first().attr('aria-label') || '') ||
     cleanText($img.attr('alt') || '') ||
     cleanText($card.find('a.gc-cover').first().attr('title') || '') ||
@@ -191,19 +225,27 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
 
   const excerpt = cleanText($card.find('.gc-pop .gc-premise').text());
 
-  let engine = '';
+  let engine = engineFromTitle;
   let updatedAt = '';
+  let releasedAt = '';
   const dotText = cleanText($card.find('.gc-pop .gc-dot').text());
   if (dotText) {
     const parts = dotText.split('·').map((p) => cleanText(p)).filter(Boolean);
-    if (parts.length >= 1) {
-      if (/^updated\s+/i.test(parts[0])) {
-        updatedAt = parts[0].replace(/^updated\s+/i, '');
-      } else {
-        engine = parts[0];
+    for (const part of parts) {
+      if (/^released\s+/i.test(part)) {
+        releasedAt = part.replace(/^released\s+/i, '');
+      } else if (/^updated\s+/i.test(part)) {
+        updatedAt = part.replace(/^updated\s+/i, '');
+      } else if (!engine) {
+        // Legacy dot format: "<Engine> · Updated <when>".
+        engine = part;
+      }
+      if (/^updated\s+/i.test(part) && parts.length > 1 && !updatedAt) {
+        updatedAt = part.replace(/^updated\s+/i, '');
       }
     }
-    if (parts.length >= 2) {
+    // Legacy two-part dot: second segment is the update stamp even without prefix.
+    if (parts.length >= 2 && !updatedAt && !/^released\s+/i.test(parts[1])) {
       updatedAt = parts[1].replace(/^updated\s+/i, '');
     }
   }
@@ -236,6 +278,7 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
     tags,
     rating,
     updatedAt: updatedAt || undefined,
+    releasedAt: releasedAt || undefined,
     views: views || undefined,
   });
 }

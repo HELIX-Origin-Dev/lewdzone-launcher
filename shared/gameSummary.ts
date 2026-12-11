@@ -44,6 +44,17 @@ export function normalizeGameSummary(game: GameSummary): GameSummary {
     title = /[-_]/.test(slug) || !rawTitle ? titleFromSlug(slug) || rawTitle : rawTitle;
   }
 
+  // Safety net: the engine belongs in the badge overlay, never in the title.
+  // Strip a leading "<Engine> " prefix when the parsed engine matches it.
+  const engine = (game.engine || '').trim();
+  if (engine && title.length > engine.length) {
+    const prefix = title.slice(0, engine.length);
+    const rest = title.slice(engine.length);
+    if (prefix.toLowerCase() === engine.toLowerCase() && /^\s+/.test(rest)) {
+      title = rest.trim();
+    }
+  }
+
   const coverUrl = (game.coverUrl || '').trim();
   const previewImages = [...new Set((game.previewImages || []).map((src) => src.trim()).filter(Boolean))];
   if (coverUrl && previewImages.length === 0) previewImages.push(coverUrl);
