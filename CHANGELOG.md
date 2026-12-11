@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-11
+
 ### Changed
 - Standardized the master logo border to the org-wide frame (rounded rect inset 40, radius 220, 28px gradient stroke @1024) via the new `scripts/assets/standardize-master-border.mjs`, and regenerated all icons: branding PNG sizes/ICOs, Electron `build/icons` (ico/icns/png), public web icons, mdBook favicons, and Android launcher mipmaps. `generate-icons.mjs` now also syncs the branding kit so it cannot drift from the app icons.
 - Regenerated all social cards (GitHub, OpenGraph, X/Twitter) and platform banners as **brand-only assets** — no UI screenshots, version numbers, or outdated "account-free" claims — so they stay current as the interface evolves. `npm run assets::social` now emits all three social sizes, and the new `npm run assets::banners` regenerates the five banner sizes with the **LZ Launcher** wordmark.
