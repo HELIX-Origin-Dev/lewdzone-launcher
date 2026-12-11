@@ -8,13 +8,16 @@ import {
   FolderCog,
   KeyRound,
   Lock,
+  LogOut,
   MessageSquare,
   Palette,
+  RefreshCw,
   RotateCcw,
   Server,
   ShieldCheck,
   Sliders,
   Trash2,
+  UserCheck,
 } from 'lucide-react';
 import type { AccentPreset, HostVaultSummary, PlatformFilter } from '@shared/types';
 import { DEFAULT_MIRROR_PRIORITY, getHostMeta } from '@shared/hosts';
@@ -23,6 +26,7 @@ import { useLauncher } from '@/context/LauncherContext';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { DiscordButton } from '@/components/ui/DiscordButton';
+import { SessionTokenSignIn } from '@/components/SessionTokenSignIn';
 import styles from './SettingsPage.module.scss';
 
 type VaultKey = 'pixeldrainApiKey' | 'gofileToken' | 'fileknotCookie' | 'transfazeCookie';
@@ -73,11 +77,24 @@ const ACCENT_PRESETS: { id: AccentPreset; label: string; color: string }[] = [
 ];
 
 export const SettingsPage: React.FC = () => {
-  const { settings, updateSettings, adblockStats, catalogTags, refreshCatalogTags, notify } =
-    useLauncher();
+  const {
+    settings,
+    updateSettings,
+    adblockStats,
+    authState,
+    loginWithCredentials,
+    logoutAccount,
+    refreshAuth,
+    catalogTags,
+    refreshCatalogTags,
+    notify,
+  } = useLauncher();
   const [vault, setVault] = useState<HostVaultSummary | null>(null);
   const [vaultDrafts, setVaultDrafts] = useState<Partial<Record<VaultKey, string>>>({});
   const [pinDraft, setPinDraft] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
 
   useEffect(() => {
     window.lz.vault
@@ -106,8 +123,131 @@ export const SettingsPage: React.FC = () => {
     <div className={styles.page}>
       <div className={styles.header}>
         <h1>Settings</h1>
-        <p>Configure game storage, Smart Install mirror ranking, AdShield, and default content filters.</p>
+        <p>Configure your LewdZone profile, game storage, Smart Install mirror ranking, AdShield, and default content filters.</p>
       </div>
+
+      <section className={styles.card}>
+        <h2>
+          <UserCheck size={16} /> LewdZone Account &amp; Profile
+        </h2>
+
+        {authState.isAuthenticated && authState.user ? (
+          <>
+            <div className={styles.row}>
+              <div className={styles.rowInfo}>
+                <strong style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {authState.user.name}
+                  <Badge tone="success">Signed In</Badge>
+                </strong>
+                <span>
+                  {authState.user.email
+                    ? `${authState.user.email} — All community host mirrors (Pixeldrain, Gofile, MEGA, Buzzheavier, etc.) and favorite syncing are unlocked.`
+                    : 'Community host mirrors and remote favorite syncing are unlocked.'}
+                </span>
+              </div>
+              <div className={styles.communityActions}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void window.lz.window.openExternal(authState.user!.profileUrl)}
+                >
+                  <ExternalLink size={13} /> Open Web Profile
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    setAuthBusy(true);
+                    try {
+                      await refreshAuth();
+                      notify('Refreshed LewdZone session', 'success');
+                    } finally {
+                      setAuthBusy(false);
+                    }
+                  }}
+                >
+                  <RotateCcw size={13} /> Refresh
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    setAuthBusy(true);
+                    try {
+                      await logoutAccount();
+                    } finally {
+                      setAuthBusy(false);
+                    }
+                  }}
+                >
+                  <LogOut size={13} /> Sign Out
+                </Button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className={styles.row}>
+              <div className={styles.rowInfo}>
+                <strong>Sign In to LewdZone</strong>
+                <span>
+                  Unlock community download hosts (Pixeldrain, Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes) and sync your LewdZone favorites.
+                </span>
+              </div>
+            </div>
+
+            <form
+              className={styles.row}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!loginIdentifier.trim() || !loginPassword) return;
+                setAuthBusy(true);
+                try {
+                  await loginWithCredentials(loginIdentifier, loginPassword);
+                  setLoginPassword('');
+                } catch (err: any) {
+                  notify(err?.message || 'Sign-in failed', 'danger');
+                } finally {
+                  setAuthBusy(false);
+                }
+              }}
+            >
+              <div className={styles.rowInfo}>
+                <strong>Username or Email and Password</strong>
+                <span>Use your LewdZone username or email address and password.</span>
+              </div>
+              <div className={styles.vaultInputRow}>
+                <input
+                  type="text"
+                  placeholder="Email or username"
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  disabled={authBusy}
+                />
+                <input
+                  type="password"
+                  placeholder="Password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  disabled={authBusy}
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  size="sm"
+                  disabled={authBusy || !loginIdentifier.trim() || !loginPassword}
+                >
+                  Sign In
+                </Button>
+              </div>
+            </form>
+
+            <SessionTokenSignIn />
+          </>
+        )}
+      </section>
 
       <section className={styles.card}>
         <h2>
@@ -285,6 +425,28 @@ export const SettingsPage: React.FC = () => {
             onClick={() => updateSettings({ desktopNotifications: !settings.desktopNotifications })}
           >
             {settings.desktopNotifications ? 'Enabled' : 'Disabled'}
+          </Button>
+        </div>
+
+        <div className={styles.row}>
+          <div className={styles.rowInfo}>
+            <strong>
+              <RefreshCw size={13} style={{ verticalAlign: -2, marginRight: 5 }} />
+              Check for Game Updates on Launch
+            </strong>
+            <span>
+              Compare installed versions with the latest LewdZone releases when the launcher starts.
+              You will always be notified and can choose when to install an update.
+            </span>
+          </div>
+          <Button
+            variant={settings.autoCheckUpdatesOnLaunch ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() =>
+              updateSettings({ autoCheckUpdatesOnLaunch: !settings.autoCheckUpdatesOnLaunch })
+            }
+          >
+            {settings.autoCheckUpdatesOnLaunch ? 'Enabled' : 'Disabled'}
           </Button>
         </div>
 
@@ -577,7 +739,7 @@ export const SettingsPage: React.FC = () => {
 
         <div className={styles.row}>
           <div className={styles.rowInfo}>
-            <strong>LewdZone Launcher Support</strong>
+            <strong>LZ Launcher Support</strong>
             <span>
               Report launcher bugs, download errors, or feature requests directly to the HELIX Origin maintainers.
             </span>

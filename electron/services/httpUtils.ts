@@ -1,7 +1,15 @@
 import path from 'path';
 
-export const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const CHROME_FULL_VERSION = process.versions?.chrome || '136.0.0.0';
+const CHROME_MAJOR_VERSION = CHROME_FULL_VERSION.split('.')[0] || '136';
+
+function getPlatformUaSegment(): string {
+  if (process.platform === 'darwin') return 'Macintosh; Intel Mac OS X 10_15_7';
+  if (process.platform === 'linux') return 'X11; Linux x86_64';
+  return 'Windows NT 10.0; Win64; x64';
+}
+
+export const USER_AGENT = `Mozilla/5.0 (${getPlatformUaSegment()}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${CHROME_MAJOR_VERSION}.0.0.0 Safari/537.36`;
 
 export function cancellableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {

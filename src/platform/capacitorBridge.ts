@@ -25,7 +25,9 @@ import {
   parseCatalogTagsHtml,
   parseGameDetailHtml,
   parseHomeFeaturedHtml,
+  parseHomeRailsHtml,
   parseSiteDiscordUrl,
+  resolveLewdZoneUrl,
 } from '@shared/lewdzoneParser';
 import { CURATED_TAGS } from '@shared/tags';
 import { getHostMeta } from '@shared/hosts';
@@ -61,6 +63,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   sfwBlurCovers: false,
   minimizeToTray: false,
   desktopNotifications: true,
+  autoCheckUpdatesOnLaunch: true,
+  scheduledUpdates: [],
   accentPreset: 'crimson',
   viewMode: 'grid',
   privacyPinEnabled: false,
@@ -217,13 +221,19 @@ export function installCapacitorBridge(): void {
     return result;
   };
 
-  const getGameDetail = async (slug: string, forceRefresh = false): Promise<GameDetail> => {
-    const key = `game:${slug}`;
+  const getGameDetail = async (
+    slug: string,
+    forceRefresh = false,
+    version?: string
+  ): Promise<GameDetail> => {
+    const verKey = (version || '').trim();
+    const key = `game:${slug}:${verKey || 'latest'}`;
     if (!forceRefresh) {
       const hit = getCached<GameDetail>(key);
       if (hit) return hit;
     }
-    const url = `${LEWDZONE_BASE_URL}/game/${encodeURIComponent(slug)}/`;
+    const baseUrl = `${LEWDZONE_BASE_URL}/game/${encodeURIComponent(slug)}/`;
+    const url = verKey ? `${baseUrl}?ver=${encodeURIComponent(verKey)}` : baseUrl;
     const html = await fetchHtml(url);
     const detail = parseGameDetailHtml(html, slug, url);
     setCached(key, detail, 10 * 60 * 1000);
@@ -468,17 +478,25 @@ export function installCapacitorBridge(): void {
           const hit = getCached<HomeData>('home');
           if (hit) return hit;
         }
-        const [homeHtml, popCatalog, recentCatalog, newCatalog] = await Promise.all([
-          fetchHtml(`${LEWDZONE_BASE_URL}/`),
-          getCatalog({ sort: 'Popularity', page: 1 }),
-          getCatalog({ sort: 'Last Update', page: 1 }),
-          getCatalog({ sort: 'New to Old', page: 1 }),
+        const homeHtml = await fetchHtml(`${LEWDZONE_BASE_URL}/`);
+        const rails = parseHomeRailsHtml(homeHtml);
+        const [popCatalog, recentCatalog, newCatalog] = await Promise.all([
+          rails.popular.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Popularity', page: 1 }),
+          rails.recentlyUpdated.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Last Update', page: 1 }),
+          rails.newGames.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'New to Old', page: 1 }),
         ]);
+        const popular = (rails.popular.length >= 6 ? rails.popular : popCatalog?.games || []).slice(0, 12);
+        const recentlyUpdated = (
+          rails.recentlyUpdated.length >= 6 ? rails.recentlyUpdated : recentCatalog?.games || []
+        ).slice(0, 12);
+        const newGames = (rails.newGames.length >= 6 ? rails.newGames : newCatalog?.games || []).slice(0, 12);
         const data: HomeData = {
-          featured: parseHomeFeaturedHtml(homeHtml, popCatalog.games),
-          popular: popCatalog.games.slice(0, 12),
-          recentlyUpdated: recentCatalog.games.slice(0, 12),
-          newGames: newCatalog.games.slice(0, 12),
+          featured: parseHomeFeaturedHtml(homeHtml, popular),
+          popular,
+          recentlyUpdated,
+          newGames,
+          topRated: rails.topRated.slice(0, 12),
+          completed: rails.completed.slice(0, 12),
           discordUrl: parseSiteDiscordUrl(homeHtml),
         };
         setCached('home', data, 5 * 60 * 1000);
@@ -494,7 +512,7 @@ export function installCapacitorBridge(): void {
           }
         }
         try {
-          const html = await fetchHtml(`${LEWDZONE_BASE_URL}/games/`);
+          const html = await fetchHtml(`${LEWDZONE_BASE_URL}/game-genres/`);
           const tags = parseCatalogTagsHtml(html);
           if (tags.length > 0) {
             writeJson(STORAGE_KEYS.tags, { fetchedAt: Date.now(), tags });
@@ -505,9 +523,86 @@ export function installCapacitorBridge(): void {
         }
         return CURATED_TAGS;
       },
+      searchQuick: async (q: string) => {
+        const clean = q.trim();
+        if (clean.length < 2) return [];
+        try {
+          const res = await nativeFetchText(`${LEWDZONE_BASE_URL}/api/search?q=${encodeURIComponent(clean)}`);
+          const json = JSON.parse(res.text) as { games?: any[] };
+          return (json.games || []).slice(0, 10).map((g) => ({
+            id: Number(g.id || 0),
+            title: String(g.title || ''),
+            slug: String(g.slug || ''),
+            coverUrl: resolveLewdZoneUrl(g.coverThumb || g.cover || ''),
+            engine: String(g.engine || ''),
+            developer: String(g.developer || ''),
+          }));
+        } catch {
+          return [];
+        }
+      },
+      getVersionNotes: async (slug: string, versionId: number) => {
+        try {
+          const res = await nativeFetchText(
+            `${LEWDZONE_BASE_URL}/api/lz/version-notes?slug=${encodeURIComponent(slug)}&id=${encodeURIComponent(String(versionId))}`
+          );
+          const json = JSON.parse(res.text) as { html?: string };
+          return String(json?.html || '');
+        } catch {
+          return '';
+        }
+      },
+      getGameStats: async () => null,
+      getDevelopers: async () => [],
+      getBlogPosts: async () => [],
+      getAzGames: async () => [],
+      getLeaderboard: async () => ({ topUsers: [], rules: [] }),
+      getCommunityLists: async () => [],
+      getGameComments: async () => ({ comments: [], totalCount: 0 }),
       clearCache: async () => {
         memCache.clear();
       },
+    },
+    auth: {
+      getState: async () => ({ isAuthenticated: false, user: null }),
+      refresh: async () => ({ isAuthenticated: false, user: null }),
+      loginWithCredentials: async () => {
+        throw new Error('LewdZone profile sign-in is currently supported on Desktop.');
+      },
+      importSessionToken: async () => {
+        throw new Error('LewdZone session-token sign-in is currently supported on Desktop.');
+      },
+      logout: async () => ({ isAuthenticated: false, user: null }),
+      getGameStates: async () => ({ favorites: {}, shelves: {} }),
+      toggleFavorite: async () => {
+        throw new Error('Sign in on Desktop to sync LewdZone favorites.');
+      },
+      getProfileCollection: async () => [],
+      getProfileLists: async () => [],
+      submitGameComment: async () => {
+        throw new Error('LewdZone comments are currently supported on Desktop.');
+      },
+      getGameReviews: async () => ({
+        average: 0,
+        totalCount: 0,
+        reviewCount: 0,
+        userRating: null,
+      }),
+      submitGameReview: async () => {
+        throw new Error('LewdZone reviews are currently supported on Desktop.');
+      },
+      getRequests: async () => [],
+      getRequestUserState: async () => ({ signedIn: false, voted: [], mine: [] }),
+      voteForRequest: async () => {
+        throw new Error('LewdZone request voting is currently supported on Desktop.');
+      },
+      getNotifications: async () => ({ notifications: [], unreadCount: 0 }),
+      markNotificationsRead: async () => undefined,
+      reportBrokenLink: async () => ({
+        ok: false,
+        message: 'Sign in on Desktop to report broken links in-app.',
+      }),
+      onStateChange: () => () => undefined,
     },
     downloads: {
       list: async () => [...downloads],

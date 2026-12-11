@@ -11,7 +11,13 @@ export type EngineFilter =
   | 'Godot'
   | 'Other';
 export type StateFilter = 'All' | 'Finished' | 'Ongoing' | 'Abandoned' | 'Onhold' | 'Demo';
-export type SortOption = 'Last Update' | 'Popularity' | 'New to Old' | 'Old to New' | 'Rating';
+export type SortOption =
+  | 'Last Update'
+  | 'Popularity'
+  | 'New to Old'
+  | 'Old to New'
+  | 'Rating'
+  | 'Trending';
 
 export type MirrorPlatform = 'windows' | 'mac' | 'linux' | 'android' | 'cg' | 'web' | 'other';
 export type ResolverTier = 'native' | 'interactive' | 'dead';
@@ -22,6 +28,7 @@ export interface TagItem {
 }
 
 export interface GameSummary {
+  postId?: number;
   slug: string;
   url: string;
   title: string;
@@ -35,6 +42,7 @@ export interface GameSummary {
   engine: string;
   platforms: string[];
   tags: TagItem[];
+  rating?: number;
   updatedAt?: string;
   releasedAt?: string;
   views?: string;
@@ -63,6 +71,9 @@ export interface HomeData {
   popular: GameSummary[];
   recentlyUpdated: GameSummary[];
   newGames: GameSummary[];
+  trending?: GameSummary[];
+  topRated?: GameSummary[];
+  completed?: GameSummary[];
   discordUrl?: string;
 }
 
@@ -88,6 +99,14 @@ export interface ExtraLink {
   host: string;
   url: string;
   category: 'walkthrough' | 'guide' | 'save' | 'mod' | 'web' | 'other';
+}
+
+export interface GameVersionEntry {
+  id?: number;
+  label: string;
+  date: string;
+  href: string;
+  latest?: boolean;
 }
 
 export interface GameDetail {
@@ -118,10 +137,14 @@ export interface GameDetail {
   systemRequirements?: string;
   changelogHtml?: string;
   mirrors: MirrorLink[];
+  lockedMirrorsCount?: number;
+  lockedMirrorsSummary?: string;
+  versions?: GameVersionEntry[];
   extras: ExtraLink[];
   webPlayUrls: { label: string; url: string }[];
   relatedGames: GameSummary[];
   reportBrokenUrl?: string;
+  requestUpdateUrl?: string;
 }
 
 export type DownloadStage =
@@ -218,6 +241,56 @@ export interface LibraryGame {
 export type AccentPreset = 'crimson' | 'cyan' | 'violet' | 'emerald' | 'amber';
 export type ViewMode = 'grid' | 'list';
 
+export interface DeveloperItem {
+  slug: string;
+  name: string;
+  url: string;
+  gameCount?: number;
+  plays?: string;
+  covers: string[];
+}
+
+export interface BlogPostItem {
+  slug: string;
+  title: string;
+  url: string;
+  date?: string;
+  excerpt?: string;
+}
+
+export interface AzGameEntry {
+  slug: string;
+  title: string;
+  url: string;
+}
+
+export interface LeaderboardUser {
+  username: string;
+  url: string;
+  tier?: string;
+  note?: string;
+}
+
+export interface PointsRule {
+  action: string;
+  description?: string;
+  points: string;
+  dailyCap?: string;
+}
+
+export interface LeaderboardData {
+  topUsers: LeaderboardUser[];
+  rules: PointsRule[];
+}
+
+export type CommunityTab = 'developers' | 'lists' | 'blog' | 'az' | 'leaderboard';
+
+export interface ScheduledUpdate {
+  slug: string;
+  title: string;
+  scheduledAt: number; // epoch ms; installs always require explicit user confirmation
+}
+
 export interface AppSettings {
   libraryDir: string;
   downloadsDir: string;
@@ -227,6 +300,8 @@ export interface AppSettings {
   sfwBlurCovers: boolean;
   minimizeToTray: boolean;
   desktopNotifications: boolean;
+  autoCheckUpdatesOnLaunch: boolean;
+  scheduledUpdates: ScheduledUpdate[];
   accentPreset: AccentPreset;
   viewMode: ViewMode;
   privacyPinEnabled: boolean;
@@ -278,7 +353,119 @@ export interface RunningGameState {
   startedAt: number;
 }
 
-export interface LewdZoneAPI {
+export interface LewdZoneUserProfile {
+  id: string;
+  name: string;
+  email?: string;
+  image?: string;
+  profileUrl: string;
+}
+
+export interface LewdZoneAuthState {
+  isAuthenticated: boolean;
+  user: LewdZoneUserProfile | null;
+}
+
+export interface LewdZoneGameUserState {
+  favorites: Record<number, boolean>;
+  shelves: Record<number, string>;
+}
+
+export interface QuickSearchItem {
+  id: number;
+  title: string;
+  slug: string;
+  coverUrl: string;
+  engine: string;
+  developer: string;
+}
+
+export interface LewdZoneNotification {
+  id: number;
+  title?: string;
+  message?: string;
+  url?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface ProfileListItem {
+  id: string;
+  title: string;
+  description?: string;
+  url: string;
+  coverUrl?: string;
+  gameCount?: number;
+  viewCount?: number;
+  isAutomatic: boolean;
+}
+
+export type GameRequestStatus = 'open' | 'accepted' | 'done' | 'closed';
+
+export interface GameRequestItem {
+  id: number;
+  title: string;
+  requestType: string;
+  currentVersion?: string;
+  requester?: string;
+  requestedAt?: string;
+  votes: number;
+  coverUrl?: string;
+  url: string;
+  status: GameRequestStatus;
+  voted: boolean;
+  ownRequest: boolean;
+}
+
+export interface GameRequestUserState {
+  signedIn: boolean;
+  voted: number[];
+  mine: number[];
+}
+
+export interface GameRequestVoteResult {
+  voted: boolean;
+  votes: number;
+}
+
+export interface GameCommentItem {
+  id: number;
+  body: string;
+  score: number;
+  username: string;
+  createdAt: string;
+  pinned?: boolean;
+  repliesCount: number;
+}
+
+export interface GameCommentSubmission {
+  held: boolean;
+  message?: string;
+  commentId?: number;
+}
+
+export interface GameReviewSummary {
+  average: number;
+  totalCount: number;
+  reviewCount: number;
+  userRating: number | null;
+}
+
+export interface GameReviewSubmission {
+  userRating: number;
+  message?: string;
+}
+
+export interface GameStatsSummary {
+  ratingAvg: number;
+  ratingCount: number;
+  viewCount: number;
+  versionsCount: number;
+  downloadsTotal: number;
+  downloadsLast30: number;
+}
+
+export interface LZLauncherAPI {
   // Window controls
   window: {
     minimize: () => Promise<void>;
@@ -295,9 +482,50 @@ export interface LewdZoneAPI {
   store: {
     getHome: (forceRefresh?: boolean) => Promise<HomeData>;
     getCatalog: (query: CatalogQuery) => Promise<CatalogResult>;
-    getGameDetail: (slug: string, forceRefresh?: boolean) => Promise<GameDetail>;
+    getGameDetail: (slug: string, forceRefresh?: boolean, version?: string) => Promise<GameDetail>;
     getTags: (forceRefresh?: boolean) => Promise<TagItem[]>;
+    searchQuick: (q: string) => Promise<QuickSearchItem[]>;
+    getVersionNotes: (slug: string, versionId: number) => Promise<string>;
+    getGameStats: (slug: string) => Promise<GameStatsSummary | null>;
+    getGameComments: (gameId: number) => Promise<{ comments: GameCommentItem[]; totalCount: number }>;
+    getDevelopers: (forceRefresh?: boolean) => Promise<DeveloperItem[]>;
+    getBlogPosts: (forceRefresh?: boolean) => Promise<BlogPostItem[]>;
+    getAzGames: (forceRefresh?: boolean) => Promise<AzGameEntry[]>;
+    getLeaderboard: (forceRefresh?: boolean) => Promise<LeaderboardData>;
+    getCommunityLists: (forceRefresh?: boolean) => Promise<ProfileListItem[]>;
     clearCache: () => Promise<void>;
+  };
+  // LewdZone Per-User Profile & Auth
+  auth: {
+    getState: () => Promise<LewdZoneAuthState>;
+    refresh: () => Promise<LewdZoneAuthState>;
+    loginWithCredentials: (usernameOrEmail: string, password: string) => Promise<LewdZoneAuthState>;
+    importSessionToken: (sessionToken: string) => Promise<LewdZoneAuthState>;
+    logout: () => Promise<LewdZoneAuthState>;
+    getGameStates: (gameIds: number[]) => Promise<LewdZoneGameUserState>;
+    toggleFavorite: (gameId: number) => Promise<{ ok: boolean; isFavorited: boolean }>;
+    getProfileCollection: (kind: 'favorites' | 'library' | 'history') => Promise<GameSummary[]>;
+    getProfileLists: () => Promise<ProfileListItem[]>;
+    submitGameComment: (gameId: number, body: string) => Promise<GameCommentSubmission>;
+    getGameReviews: (gameId: number) => Promise<GameReviewSummary>;
+    submitGameReview: (
+      gameId: number,
+      score: number,
+      review?: string
+    ) => Promise<GameReviewSubmission>;
+    getRequests: (status: GameRequestStatus, sort?: 'votes' | 'new') => Promise<GameRequestItem[]>;
+    getRequestUserState: (requestIds: number[]) => Promise<GameRequestUserState>;
+    voteForRequest: (requestId: number) => Promise<GameRequestVoteResult>;
+    getNotifications: (limit?: number) => Promise<{ notifications: LewdZoneNotification[]; unreadCount: number }>;
+    markNotificationsRead: () => Promise<void>;
+    reportBrokenLink: (payload: {
+      versionId: number;
+      platform: string;
+      reason: string;
+      host?: string;
+      details?: string;
+    }) => Promise<{ ok: boolean; message: string }>;
+    onStateChange: (cb: (state: LewdZoneAuthState) => void) => () => void;
   };
   // Downloads
   downloads: {
@@ -386,8 +614,10 @@ export interface LewdZoneAPI {
   };
 }
 
+export type LewdZoneAPI = LZLauncherAPI;
+
 declare global {
   interface Window {
-    lz: LewdZoneAPI;
+    lz: LZLauncherAPI;
   }
 }

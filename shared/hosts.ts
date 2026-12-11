@@ -65,6 +65,13 @@ export const HOST_REGISTRY: Record<string, HostMeta> = {
     notes: 'Very fast uncapped speeds; opens in ad-blocked Safe Download View',
     allowedDomains: ['buzzheavier.com', 'bzzhr.co'],
   },
+  bzzhr: {
+    slug: 'buzzheavier',
+    label: 'Buzzheavier',
+    tier: 'interactive',
+    notes: 'Very fast uncapped speeds; opens in ad-blocked Safe Download View',
+    allowedDomains: ['buzzheavier.com', 'bzzhr.co'],
+  },
   mediafire: {
     slug: 'mediafire',
     label: 'MediaFire',

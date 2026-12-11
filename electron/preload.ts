@@ -5,9 +5,10 @@ import type {
   CatalogQuery,
   DownloadTask,
   GameDetail,
-  LewdZoneAPI,
+  LewdZoneAuthState,
   LibraryCollection,
   LibraryGame,
+  LZLauncherAPI,
   MirrorLink,
   MirrorPlatform,
   RunningGameState,
@@ -19,7 +20,7 @@ function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
-const api: LewdZoneAPI = {
+const api: LZLauncherAPI = {
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     maximizeToggle: () => ipcRenderer.invoke('window:maximizeToggle'),
@@ -34,10 +35,49 @@ const api: LewdZoneAPI = {
   store: {
     getHome: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getHome', forceRefresh),
     getCatalog: (query: CatalogQuery) => ipcRenderer.invoke('store:getCatalog', query),
-    getGameDetail: (slug: string, forceRefresh?: boolean) =>
-      ipcRenderer.invoke('store:getGameDetail', slug, forceRefresh),
+    getGameDetail: (slug: string, forceRefresh?: boolean, version?: string) =>
+      ipcRenderer.invoke('store:getGameDetail', slug, forceRefresh, version),
     getTags: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getTags', forceRefresh),
+    searchQuick: (q: string) => ipcRenderer.invoke('store:searchQuick', q),
+    getVersionNotes: (slug: string, versionId: number) =>
+      ipcRenderer.invoke('store:getVersionNotes', slug, versionId),
+    getGameStats: (slug: string) => ipcRenderer.invoke('store:getGameStats', slug),
+    getGameComments: (gameId: number) => ipcRenderer.invoke('store:getGameComments', gameId),
+    getDevelopers: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getDevelopers', forceRefresh),
+    getBlogPosts: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getBlogPosts', forceRefresh),
+    getAzGames: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getAzGames', forceRefresh),
+    getLeaderboard: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getLeaderboard', forceRefresh),
+    getCommunityLists: (forceRefresh?: boolean) =>
+      ipcRenderer.invoke('store:getCommunityLists', forceRefresh),
     clearCache: () => ipcRenderer.invoke('store:clearCache'),
+  },
+  auth: {
+    getState: () => ipcRenderer.invoke('auth:getState'),
+    refresh: () => ipcRenderer.invoke('auth:refresh'),
+    loginWithCredentials: (usernameOrEmail: string, password: string) =>
+      ipcRenderer.invoke('auth:loginWithCredentials', usernameOrEmail, password),
+    importSessionToken: (sessionToken: string) =>
+      ipcRenderer.invoke('auth:importSessionToken', sessionToken),
+    logout: () => ipcRenderer.invoke('auth:logout'),
+    getGameStates: (gameIds: number[]) => ipcRenderer.invoke('auth:getGameStates', gameIds),
+    toggleFavorite: (gameId: number) => ipcRenderer.invoke('auth:toggleFavorite', gameId),
+    getProfileCollection: (kind: 'favorites' | 'library' | 'history') =>
+      ipcRenderer.invoke('auth:getProfileCollection', kind),
+    getProfileLists: () => ipcRenderer.invoke('auth:getProfileLists'),
+    submitGameComment: (gameId: number, body: string) =>
+      ipcRenderer.invoke('auth:submitGameComment', gameId, body),
+    getGameReviews: (gameId: number) => ipcRenderer.invoke('auth:getGameReviews', gameId),
+    submitGameReview: (gameId: number, score: number, review?: string) =>
+      ipcRenderer.invoke('auth:submitGameReview', gameId, score, review),
+    getRequests: (status: 'open' | 'accepted' | 'done' | 'closed', sort?: 'votes' | 'new') =>
+      ipcRenderer.invoke('auth:getRequests', status, sort),
+    getRequestUserState: (requestIds: number[]) =>
+      ipcRenderer.invoke('auth:getRequestUserState', requestIds),
+    voteForRequest: (requestId: number) => ipcRenderer.invoke('auth:voteForRequest', requestId),
+    getNotifications: (limit?: number) => ipcRenderer.invoke('auth:getNotifications', limit),
+    markNotificationsRead: () => ipcRenderer.invoke('auth:markNotificationsRead'),
+    reportBrokenLink: (payload) => ipcRenderer.invoke('auth:reportBrokenLink', payload),
+    onStateChange: (cb: (state: LewdZoneAuthState) => void) => subscribe('auth:updated', cb),
   },
   downloads: {
     list: () => ipcRenderer.invoke('downloads:list'),

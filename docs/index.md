@@ -1,6 +1,6 @@
-# LewdZone Launcher Documentation
+# LZ Launcher Documentation
 
-**LewdZone Launcher** is an open-source, cross-platform game storefront, multi-host download manager, and game library launcher built for [LewdZone.com](https://lewdzone.com/). It replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop and Android interface — requiring **no user account**.
+**LZ Launcher** (formerly *LewdZone Launcher*) is an open-source, cross-platform game storefront, multi-host download manager, and game library launcher built for [LewdZone.com](https://lewdzone.com/). It replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop and Android interface — with optional LewdZone profile sign-in (Credentials & Google) to unlock community mirrors and sync favorites.
 
 > **Live Documentation**: [https://lewdzone-launcher.helix-origin.club/](https://lewdzone-launcher.helix-origin.club/)  
 > **Source Repository**: [HELIX-Origin-Dev/lewdzone-launcher](https://github.com/HELIX-Origin-Dev/lewdzone-launcher)
@@ -83,4 +83,4 @@ flowchart LR
   </a>
 </p>
 
-> **Non-Affiliation & Support Notice:** **LewdZone Launcher** is an independent third-party project and is **not associated with LewdZone at all**. The Discord link above is provided solely because this project provides a launcher for their service—**no support for LewdZone Launcher will be provided in the official LewdZone Discord without their direct consent**. For launcher issues or questions, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues/new/choose).
+> **Non-Affiliation & Support Notice:** **LZ Launcher** is an independent third-party project and is **not associated with LewdZone at all**. The Discord link above is provided solely because this project provides a launcher for their service—**no support for LZ Launcher will be provided in the official LewdZone Discord without their direct consent**. For launcher issues or questions, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues/new/choose).

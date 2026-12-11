@@ -38,6 +38,7 @@ android/capacitor-cordova-android-plugins/
 *.cer
 *.key
 *.jks
+session.json
 *.keystore
 *.mobileprovision
 

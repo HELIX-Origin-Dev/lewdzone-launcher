@@ -22,6 +22,18 @@ Vite's `css.preprocessorOptions.scss.loadPaths` includes `src/styles`, so any co
 
 ---
 
+## Game Cards: Shared Data & Cover Logic
+
+Game cards must never re-implement their own data cleanup or artwork markup:
+
+- **`shared/gameSummary.ts`** — `normalizeGameSummary()` / `normalizeGameSummaries()` is the required boundary for any parser or API mapping that returns a `GameSummary`. It guarantees a real display title (`isSlugTitle` detects raw URL slugs, `titleFromSlug` humanizes only separator-containing slugs so single-word titles keep their capitalization), trims cover URLs, dedupes preview images, and keeps `imageCount` in sync.
+- **`src/components/GameCover.tsx`** — the single artwork block: 16:9.5 aspect ratio, `object-fit: cover`, SFW blur, `CoverOverlayBadges` left/right slots, optional bottom overlay, list-mode sizing, and a fallback tile when no artwork exists. Used by `GameCard` (catalog, dashboard, profile collections) and by My Library cards.
+- **`GameCard`** additionally backfills `engine`, `version`, and platform pills from the installed library entry when a sparse remote/profile summary lacks them, so the same game looks identical everywhere.
+
+Section ownership: LewdZone account collections (Favorites, Remote Library, History, Lists, Notifications) render only in **Profile**. **My Library** renders installed titles with collection filters and does not duplicate those sections as filters.
+
+---
+
 ## Live CSS Variable Theming
 
 All interactive highlights, active nav states, badges, focus rings, and progress bars bind exclusively to CSS custom properties—never hardcoded hex colors:

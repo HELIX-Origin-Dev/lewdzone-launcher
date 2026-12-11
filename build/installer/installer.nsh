@@ -1,5 +1,5 @@
-; LewdZone Launcher — Custom NSIS Installer Hooks (HELIX-Origin-Dev)
-; Ensures clean per-user installation under %LOCALAPPDATA%\Programs\LewdZone Launcher,
+; LZ Launcher — Custom NSIS Installer Hooks (HELIX-Origin-Dev)
+; Ensures clean per-user installation under %LOCALAPPDATA%\Programs\LZ Launcher,
 ; registers Publisher + Docs URL metadata, and detects existing installations to
 ; offer Update, Repair / Reinstall, or Uninstall options.
 
@@ -8,12 +8,12 @@
   SetRegView 64
   ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $0 == ""
-    WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$LOCALAPPDATA\Programs\LewdZone Launcher"
+    WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$LOCALAPPDATA\Programs\LZ Launcher"
   ${EndIf}
   SetRegView 32
   ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $0 == ""
-    WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$LOCALAPPDATA\Programs\LewdZone Launcher"
+    WriteRegExpandStr HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation "$LOCALAPPDATA\Programs\LZ Launcher"
   ${EndIf}
 !macroend
 

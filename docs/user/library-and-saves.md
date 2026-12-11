@@ -27,7 +27,7 @@ Organize large libraries with user-defined shelves:
 
 - Starter collections (**Playing**, **Backlog**, **Completed**) are ready immediately.
 - Create custom color-coded collections directly from the **Library** filter bar.
-- Assign each title to one or more collections inside **Game Properties**, or star favorites for instant filtering.
+- Assign each title to one or more collections inside **Game Properties**, or heart a game to sync it with **Profile → Favorites** (favorites are a profile section, not a library filter).
 - Toggle between **Grid** and **Compact List** layouts to suit your library size.
 
 ---
@@ -54,6 +54,16 @@ Open **Properties → Save Backups** on any library game to back up or restore s
   - **Custom Folder**: Assign any custom save directory if a title uses a non-standard path.
 - **Versioned Snapshots**: Every backup stores a timestamp, optional label, game version, file count, and size.
 - **In-Place Game Updates**: When you install a newer version of an existing game, the launcher automatically takes a **pre-update save snapshot** and stashes/restores local in-folder save directories so your progress is never overwritten.
+
+---
+
+## Game Updates & Scheduling
+
+- **Check Updates** (My Library) compares installed versions against LewdZone and opens the **Update Center**. The Dashboard "Updates available" stat opens the same view, and an optional launch-time check (Settings) simply notifies you.
+- **Update Now** fetches the latest game details and starts the save-preserving **Smart Install** path described above.
+- **Schedule** picks a future date/time per game. Scheduled entries are saved in your settings and restored on restart.
+- When a scheduled update comes due you get a notification — **nothing installs automatically**. Open the Update Center and confirm with **Start Now**, or **Cancel** the schedule.
+- Updates never touch a running game: **Update Now / Start Now** is blocked while the title is playing, and due notifications tell you to stop the game first.
 
 ---
 

@@ -24,12 +24,45 @@ import { slugifyTitle } from '../shared/format';
 import { detectHostOS, getExecutablePickerFilters, hostOSToMirrorPlatform } from '../shared/platform';
 import { installApkViaAdb, listAdbDevices } from './services/androidBridge';
 import {
+  clearGameCommentsCache,
   clearStoreCache,
   getCatalog,
   getDynamicCatalogTags,
+  getGameComments,
   getGameDetail,
+  getGameStats,
+  getAzGames,
+  getBlogPosts,
+  getCommunityLists,
+  getDevelopers,
   getHomeData,
+  getLeaderboard,
+  getVersionNotes,
+  searchQuick,
 } from './services/lewdzoneClient';
+import {
+  fetchGameRequests,
+  fetchGameReviews,
+  fetchNotifications,
+  fetchProfileCollection,
+  fetchProfileLists,
+  fetchRequestUserState,
+  fetchRemoteGameStates,
+  getAuthState,
+  loginWithCredentials,
+  importSessionToken,
+  logoutLewdZone,
+  markNotificationsRead,
+  onAuthStateChanged,
+  refreshAuthState,
+  setAuthServiceContext,
+  submitGameComment,
+  submitGameReview,
+  submitBrokenLinkReport,
+  toggleRemoteFavorite,
+  voteForGameRequest,
+} from './services/authService';
+import { USER_AGENT } from './services/httpUtils';
 import {
   attachAdBlockerToSession,
   getAdBlockStats,
@@ -113,11 +146,28 @@ import {
 let mainWindow: BrowserWindow | null = null;
 let appTray: Tray | null = null;
 let isQuitting = false;
-app.setName('LewdZone Launcher');
+app.setName('LZ Launcher');
+app.userAgentFallback = USER_AGENT;
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.helixorigin.lewdzone-launcher');
+  app.setAppUserModelId('com.helixorigin.lz-launcher');
 }
 installGlobalWebContentsSecurity(app);
+
+// Enforce a single running instance. A second launch focuses the existing window
+// instead of spawning an unauthenticated copy that shares the same profile.
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      showMainWindow();
+    } else {
+      void createMainWindow();
+    }
+  });
+}
+
 const isDev =
   !app.isPackaged &&
   (process.argv.includes('--dev') ||
@@ -177,7 +227,7 @@ async function setupSystemTray(): Promise<void> {
   try {
     const img = nativeImage.createFromPath(iconPath);
     appTray = new Tray(process.platform === 'darwin' ? img.resize({ width: 18, height: 18 }) : img);
-    appTray.setToolTip('LewdZone Launcher');
+    appTray.setToolTip('LZ Launcher');
 
     const rebuildMenu = () => {
       const s = getSettings();
@@ -185,7 +235,7 @@ async function setupSystemTray(): Promise<void> {
         (d) => d.stage !== 'completed' && d.stage !== 'failed' && d.stage !== 'cancelled' && d.stage !== 'paused'
       ).length;
       const menu = Menu.buildFromTemplate([
-        { label: 'Show LewdZone Launcher', click: () => showMainWindow() },
+        { label: 'Show LZ Launcher', click: () => showMainWindow() },
         {
           label: activeCount > 0 ? `Active Downloads (${activeCount})` : 'Downloads',
           click: () => showMainWindow(),
@@ -212,7 +262,7 @@ async function setupSystemTray(): Promise<void> {
         },
         { type: 'separator' },
         {
-          label: 'Quit LewdZone Launcher',
+          label: 'Quit LZ Launcher',
           click: () => {
             isQuitting = true;
             app.quit();
@@ -234,11 +284,17 @@ async function setupSystemTray(): Promise<void> {
 }
 
 async function createMainWindow(): Promise<void> {
+  session.defaultSession.setUserAgent(USER_AGENT);
   hardenSessionPermissions(session.defaultSession);
   attachAdBlockerToSession(session.defaultSession);
 
   const isMac = process.platform === 'darwin';
   const iconPath = await resolveAppIconPath();
+  setAuthServiceContext({
+    onSessionChanged: () => {
+      void clearStoreCache();
+    },
+  });
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 880,
@@ -361,13 +417,88 @@ function registerIpcHandlers(): void {
   // Storefront
   ipcMain.handle('store:getHome', (_e, forceRefresh?: boolean) => getHomeData(Boolean(forceRefresh)));
   ipcMain.handle('store:getCatalog', (_e, query: CatalogQuery) => getCatalog(query || {}));
-  ipcMain.handle('store:getGameDetail', (_e, slug: string, forceRefresh?: boolean) =>
-    getGameDetail(slug, Boolean(forceRefresh))
+  ipcMain.handle('store:getGameDetail', (_e, slug: string, forceRefresh?: boolean, version?: string) =>
+    getGameDetail(slug, Boolean(forceRefresh), version)
   );
   ipcMain.handle('store:getTags', (_e, forceRefresh?: boolean) =>
     getDynamicCatalogTags(Boolean(forceRefresh))
   );
+  ipcMain.handle('store:searchQuick', (_e, q: string) => searchQuick(q || ''));
+  ipcMain.handle('store:getVersionNotes', (_e, slug: string, versionId: number) =>
+    getVersionNotes(slug, versionId)
+  );
+  ipcMain.handle('store:getGameStats', (_e, slug: string) => getGameStats(slug));
+  ipcMain.handle('store:getGameComments', (_e, gameId: number) => getGameComments(gameId));
+  ipcMain.handle('store:getDevelopers', (_e, forceRefresh?: boolean) =>
+    getDevelopers(Boolean(forceRefresh))
+  );
+  ipcMain.handle('store:getBlogPosts', (_e, forceRefresh?: boolean) =>
+    getBlogPosts(Boolean(forceRefresh))
+  );
+  ipcMain.handle('store:getAzGames', (_e, forceRefresh?: boolean) =>
+    getAzGames(Boolean(forceRefresh))
+  );
+  ipcMain.handle('store:getLeaderboard', (_e, forceRefresh?: boolean) =>
+    getLeaderboard(Boolean(forceRefresh))
+  );
+  ipcMain.handle('store:getCommunityLists', (_e, forceRefresh?: boolean) =>
+    getCommunityLists(Boolean(forceRefresh))
+  );
   ipcMain.handle('store:clearCache', () => clearStoreCache());
+
+  // LewdZone Per-User Profile & Auth
+  ipcMain.handle('auth:getState', () => getAuthState());
+  ipcMain.handle('auth:refresh', () => refreshAuthState());
+  ipcMain.handle('auth:loginWithCredentials', (_e, usernameOrEmail: string, password: string) =>
+    loginWithCredentials(usernameOrEmail, password)
+  );
+  ipcMain.handle('auth:importSessionToken', (_e, sessionToken: string) =>
+    importSessionToken(sessionToken)
+  );
+  ipcMain.handle('auth:logout', () => logoutLewdZone());
+  ipcMain.handle('auth:getGameStates', (_e, gameIds: number[]) => fetchRemoteGameStates(gameIds || []));
+  ipcMain.handle('auth:toggleFavorite', (_e, gameId: number) => toggleRemoteFavorite(gameId));
+  ipcMain.handle('auth:getProfileCollection', (_e, kind: 'favorites' | 'library' | 'history') =>
+    fetchProfileCollection(kind)
+  );
+  ipcMain.handle('auth:getProfileLists', () => fetchProfileLists());
+  ipcMain.handle('auth:submitGameComment', async (_e, gameId: number, body: string) => {
+    const result = await submitGameComment(gameId, body);
+    if (!result.held) clearGameCommentsCache(gameId);
+    return result;
+  });
+  ipcMain.handle('auth:getGameReviews', (_e, gameId: number) => fetchGameReviews(gameId));
+  ipcMain.handle(
+    'auth:submitGameReview',
+    (_e, gameId: number, score: number, review?: string) =>
+      submitGameReview(gameId, score, review)
+  );
+  ipcMain.handle(
+    'auth:getRequests',
+    (_e, status: 'open' | 'accepted' | 'done' | 'closed', sort?: 'votes' | 'new') =>
+      fetchGameRequests(status, sort)
+  );
+  ipcMain.handle('auth:getRequestUserState', (_e, ids: number[]) =>
+    fetchRequestUserState(ids || [])
+  );
+  ipcMain.handle('auth:voteForRequest', (_e, requestId: number) =>
+    voteForGameRequest(requestId)
+  );
+  ipcMain.handle('auth:getNotifications', (_e, limit?: number) => fetchNotifications(limit));
+  ipcMain.handle('auth:markNotificationsRead', () => markNotificationsRead());
+  ipcMain.handle(
+    'auth:reportBrokenLink',
+    (
+      _e,
+      payload: {
+        versionId: number;
+        platform: string;
+        reason: string;
+        host?: string;
+        details?: string;
+      }
+    ) => submitBrokenLinkReport(payload)
+  );
 
   // Downloads
   ipcMain.handle('downloads:list', async () => {
@@ -597,19 +728,22 @@ function registerIpcHandlers(): void {
 }
 
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   registerIpcHandlers();
   onDownloadsChanged((all) => broadcast('downloads:updated', all));
   onLibraryChanged((games) => broadcast('library:updated', games));
   onCollectionsChanged((cols) => broadcast('library:collections', cols));
   onRunningGamesChanged((running) => broadcast('library:running', running));
   onAdBlockStats((stats) => broadcast('adblock:updated', stats));
+  onAuthStateChanged((state) => broadcast('auth:updated', state));
 
   // Hydrate persisted store, encrypted vault, and queue in background while UI initializes in-memory immediately
-  void initStore().then(() =>
-    initDownloadManager().then(() => {
+  void initStore().then(() => {
+    void refreshAuthState();
+    return initDownloadManager().then(() => {
       broadcast('downloads:updated', listDownloadTasks());
-    })
-  );
+    });
+  });
   void initCredentialsVault();
 
   await createMainWindow();

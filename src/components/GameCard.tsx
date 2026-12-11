@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Eye } from 'lucide-react';
 import type { GameSummary } from '@shared/types';
-import { getGameStateTone } from '@shared/format';
+import { normalizeGameSummary } from '@shared/gameSummary';
+import { getGameStateTone, getPlatformLabel } from '@shared/format';
 import { useLauncher } from '@/context/LauncherContext';
-import { CoverOverlayBadges } from '@/components/ui/CoverOverlayBadges';
+import { GameCover } from '@/components/GameCover';
 import styles from './GameCard.module.scss';
 
 export interface GameCardProps {
@@ -17,10 +18,29 @@ export const GameCard: React.FC<GameCardProps> = ({ game, compact = false, listM
   const [hovered, setHovered] = useState(false);
   const [imgIdx, setImgIdx] = useState(0);
 
-  const installed = libraryBySlug.has(game.slug);
+  const installedEntry = libraryBySlug.get(game.slug);
+  const installed = Boolean(installedEntry);
   const blurred = Boolean(settings?.sfwBlurCovers);
-  const images = game.previewImages.length > 0 ? game.previewImages : game.coverUrl ? [game.coverUrl] : [];
 
+  // Shared normalization keeps titles/covers consistent on every surface, and
+  // installed library metadata fills gaps on sparse profile/remote cards.
+  const display = useMemo(() => {
+    const normalized = normalizeGameSummary(game);
+    if (!installedEntry) return normalized;
+    return {
+      ...normalized,
+      engine: normalized.engine || installedEntry.engine || '',
+      version: normalized.version || installedEntry.installedVersion || '',
+      platforms:
+        normalized.platforms.length > 0
+          ? normalized.platforms
+          : installedEntry.platform
+            ? [getPlatformLabel(installedEntry.platform)]
+            : [],
+    };
+  }, [game, installedEntry]);
+
+  const images = display.previewImages;
   useEffect(() => {
     if (!hovered || images.length <= 1) {
       setImgIdx(0);
@@ -32,78 +52,79 @@ export const GameCard: React.FC<GameCardProps> = ({ game, compact = false, listM
     return () => clearInterval(timer);
   }, [hovered, images.length]);
 
-  const activeSrc = images[imgIdx] || game.coverUrl;
+  const activeSrc = images[imgIdx] || display.coverUrl;
 
   return (
     <button
       className={`${styles.card} ${listMode ? styles.listRow : ''}`}
-      onClick={() => openGame(game.slug)}
+      onClick={() => openGame(display.slug)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className={styles.mediaWrap}>
-        {activeSrc && (
-          <img
-            src={activeSrc}
-            alt={game.title}
-            loading="lazy"
-            className={`${styles.cover} ${blurred ? styles.blurred : ''}`}
-          />
-        )}
-        <CoverOverlayBadges
-          left={[
-            game.engine && { key: 'engine', tone: 'neutral', label: game.engine },
-            installed && {
-              key: 'installed',
-              tone: 'success',
-              label: (
-                <>
-                  <CheckCircle2 size={11} /> Installed
-                </>
-              ),
-            },
-          ]}
-          right={[game.state && { key: 'state', tone: getGameStateTone(game.state), label: game.state }]}
-        />
-
-        {(game.views || images.length > 1) && (
-          <div className={styles.bottomOverlay}>
-            <span>
-              {game.views && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Eye size={11} /> {game.views}
+      <GameCover
+        src={activeSrc}
+        alt={display.title}
+        blurred={blurred}
+        listMode={listMode}
+        left={[
+          display.engine && { key: 'engine', tone: 'neutral', label: display.engine },
+          installed && {
+            key: 'installed',
+            tone: 'success',
+            label: (
+              <>
+                <CheckCircle2 size={11} /> Installed
+              </>
+            ),
+          },
+        ]}
+        right={[
+          display.state && {
+            key: 'state',
+            tone: getGameStateTone(display.state),
+            label: display.state,
+          },
+        ]}
+        bottom={
+          (display.views || images.length > 1) && (
+            <div className={styles.bottomOverlay}>
+              <span>
+                {display.views && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Eye size={11} /> {display.views}
+                  </span>
+                )}
+              </span>
+              {images.length > 1 && (
+                <span>
+                  {imgIdx + 1}/{images.length}
                 </span>
               )}
-            </span>
-            {images.length > 1 && (
-              <span>
-                {imgIdx + 1}/{images.length}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+            </div>
+          )
+        }
+      />
 
       <div className={styles.body}>
         <div className={styles.titleRow}>
-          <h3 className={styles.title} title={game.title}>
-            {game.title}
+          <h3 className={styles.title} title={display.title}>
+            {display.title}
           </h3>
-          {game.version && <span className={styles.version}>v{game.version}</span>}
+          {display.version && <span className={styles.version}>v{display.version}</span>}
         </div>
 
-        {game.developer && <div className={styles.developer}>by {game.developer}</div>}
-        {!compact && game.excerpt && <p className={styles.excerpt}>{game.excerpt}</p>}
+        {display.developer && <div className={styles.developer}>by {display.developer}</div>}
+        {!compact && display.excerpt && <p className={styles.excerpt}>{display.excerpt}</p>}
 
         <div className={styles.footer}>
           <div className={styles.platforms}>
-            {game.platforms.slice(0, 4).map((p) => (
+            {display.platforms.slice(0, 4).map((p) => (
               <span key={p} className={styles.platformPill}>
                 {p}
               </span>
             ))}
           </div>
-          {game.updatedAt && <span>{game.updatedAt}</span>}
+          {display.updatedAt && <span>{display.updatedAt}</span>}
         </div>
       </div>
     </button>

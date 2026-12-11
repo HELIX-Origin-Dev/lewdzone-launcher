@@ -61,15 +61,14 @@ const BLOCKED_URL_PATTERNS = [
   /\/adzone/i,
 ];
 
-// Always allow essential Turnstile / Cloudflare verification origins so human checks still work cleanly
+// Always allow essential Turnstile / Cloudflare verification origins
 const CHALLENGE_ALLOWLIST = [
   'challenges.cloudflare.com',
   'static.cloudflare.com',
   'hcaptcha.com',
   'js.hcaptcha.com',
   'newassets.hcaptcha.com',
-  'www.google.com',
-  'www.gstatic.com',
+  'googleusercontent.com',
 ];
 
 let stats: AdBlockStats = {

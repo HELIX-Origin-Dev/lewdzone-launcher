@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import type { QuickSearchItem } from '@shared/types';
 import {
   ArrowLeft,
   Eye,
@@ -19,6 +20,7 @@ export const TitleBar: React.FC = () => {
     canGoBack,
     goBack,
     navigate,
+    openGame,
     catalogQuery,
     adblockStats,
     settings,
@@ -27,16 +29,53 @@ export const TitleBar: React.FC = () => {
     updateSettings,
   } = useLauncher();
   const [searchValue, setSearchValue] = useState(catalogQuery.q || '');
+  const [suggestions, setSuggestions] = useState<QuickSearchItem[]>([]);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const searchWrapRef = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
     setSearchValue(catalogQuery.q || '');
   }, [catalogQuery.q]);
+
+  useEffect(() => {
+    const q = searchValue.trim();
+    if (q.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      window.lz.store
+        .searchQuick(q)
+        .then((items) => {
+          if (!cancelled) setSuggestions(items);
+        })
+        .catch(() => {
+          if (!cancelled) setSuggestions([]);
+        });
+    }, 220);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchValue]);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
 
   const totalBlocked =
     adblockStats.blockedRequests + adblockStats.blockedPopups + adblockStats.blockedNavigations;
 
   const onSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setDropdownOpen(false);
     navigate('catalog', {
       catalogQuery: { ...catalogQuery, q: searchValue.trim(), page: 1 },
     });
@@ -49,7 +88,7 @@ export const TitleBar: React.FC = () => {
   return (
     <header className={`${styles.titlebar} ${isMac ? styles.macInset : ''} ${isAndroid ? styles.mobileBar : ''}`}>
       <div className={styles.left}>
-        <button className={styles.brand} onClick={() => navigate('discover')} title="LewdZone Launcher Home">
+        <button className={styles.brand} onClick={() => navigate('dashboard')} title="LewdZone Launcher Home">
           <img src="./icons/icon-64x64.png" alt="LewdZone" className={styles.brandIcon} />
           <span>LEWDZONE</span>
         </button>
@@ -64,15 +103,48 @@ export const TitleBar: React.FC = () => {
         </button>
       </div>
 
-      <form className={styles.searchForm} onSubmit={onSearchSubmit}>
+      <form ref={searchWrapRef} className={styles.searchForm} onSubmit={onSearchSubmit}>
         <Search size={14} className={styles.searchIcon} />
         <input
           className={styles.searchInput}
           type="search"
           placeholder="Search 24,000+ games on LewdZone..."
           value={searchValue}
-          onChange={(e) => setSearchValue(e.target.value)}
+          onFocus={() => setDropdownOpen(true)}
+          onChange={(e) => {
+            setSearchValue(e.target.value);
+            setDropdownOpen(true);
+          }}
         />
+        {dropdownOpen && suggestions.length > 0 && (
+          <div className={styles.searchDropdown}>
+            {suggestions.map((item) => (
+              <button
+                key={item.slug}
+                type="button"
+                className={styles.searchItem}
+                onClick={() => {
+                  setDropdownOpen(false);
+                  openGame(item.slug);
+                }}
+              >
+                {item.coverUrl && (
+                  <img
+                    src={item.coverUrl}
+                    alt=""
+                    className={`${styles.searchThumb} ${blurOn ? styles.blurred : ''}`}
+                  />
+                )}
+                <div className={styles.searchItemText}>
+                  <strong>{item.title}</strong>
+                  <span>
+                    {[item.developer, item.engine].filter(Boolean).join(' · ') || 'LewdZone Game'}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </form>
 
       <div className={styles.right}>

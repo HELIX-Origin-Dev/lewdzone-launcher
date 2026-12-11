@@ -20,8 +20,12 @@ export {
   type TransferTokenPayload,
 };
 
+function isElectronRuntime(): boolean {
+  return Boolean(process.versions && (process.versions as Record<string, string | undefined>).electron);
+}
+
 async function postGoApi<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(GO_API_URL, {
+  const init: RequestInit = {
     method: 'POST',
     signal,
     headers: {
@@ -31,7 +35,14 @@ async function postGoApi<T>(body: Record<string, unknown>, signal?: AbortSignal)
       Referer: 'https://lewdzone.com/go/',
     },
     body: JSON.stringify(body),
-  });
+  };
+  // Lazy-require inside Electron so the plain Node live smoke check never imports Electron APIs.
+  const res = isElectronRuntime()
+    ? await (require('./authService') as typeof import('./authService')).fetchWithLzSession(
+        GO_API_URL,
+        init
+      )
+    : await fetch(GO_API_URL, init);
   const text = await res.text();
   try {
     return JSON.parse(text) as T;
