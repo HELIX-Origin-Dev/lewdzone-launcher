@@ -1,0 +1,268 @@
+@use 'tokens' as *;
+@use 'mixins' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.header {
+  @include flex-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  p {
+    margin: 0;
+    color: $text-secondary;
+    font-size: 13.5px;
+    max-width: 720px;
+  }
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.statCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: $radius-md;
+  border: 1px solid $border-subtle;
+  background: $bg-card;
+  color: $text-primary;
+  transition: border-color $transition-fast, background $transition-fast, transform $transition-fast;
+
+  &:hover {
+    border-color: $border-default;
+    background: $bg-card-hover;
+    transform: translateY(-1px);
+  }
+}
+
+.statIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: $radius-sm;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.05);
+  color: $text-secondary;
+}
+
+.statIconAccent {
+  background: $accent-muted;
+  color: $accent-text;
+}
+
+.statIconInfo {
+  background: $info-muted;
+  color: $info;
+}
+
+.statBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  span {
+    font-size: 12px;
+    color: $text-muted;
+    font-weight: 600;
+  }
+}
+
+.quickActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 1fr);
+  gap: 16px;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  background: $bg-card;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-lg;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panelHeader {
+  @include flex-between;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.continueList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.continueRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: $radius-md;
+  border: 1px solid $border-subtle;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.continueMain {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.cover,
+.coverFallback {
+  width: 92px;
+  height: 52px;
+  border-radius: $radius-sm;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid $border-subtle;
+}
+
+.blurred {
+  filter: blur(10px);
+}
+
+.coverFallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: $bg-input;
+  color: $text-muted;
+}
+
+.continueMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  strong {
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  span {
+    font-size: 11.5px;
+    color: $text-muted;
+  }
+}
+
+.updateBadge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: $radius-pill;
+  background: $accent-muted;
+  color: $accent-text;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.communityList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.communityLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: $radius-sm;
+  border: 1px solid transparent;
+  background: transparent;
+  color: $text-secondary;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all $transition-fast;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.045);
+    border-color: $border-subtle;
+    color: $text-primary;
+  }
+}
+
+.accountHint {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid $border-subtle;
+  color: $text-muted;
+  font-size: 11.5px;
+  line-height: 1.55;
+}

@@ -241,6 +241,56 @@ export interface LibraryGame {
 export type AccentPreset = 'crimson' | 'cyan' | 'violet' | 'emerald' | 'amber';
 export type ViewMode = 'grid' | 'list';
 
+export interface DeveloperItem {
+  slug: string;
+  name: string;
+  url: string;
+  gameCount?: number;
+  plays?: string;
+  covers: string[];
+}
+
+export interface BlogPostItem {
+  slug: string;
+  title: string;
+  url: string;
+  date?: string;
+  excerpt?: string;
+}
+
+export interface AzGameEntry {
+  slug: string;
+  title: string;
+  url: string;
+}
+
+export interface LeaderboardUser {
+  username: string;
+  url: string;
+  tier?: string;
+  note?: string;
+}
+
+export interface PointsRule {
+  action: string;
+  description?: string;
+  points: string;
+  dailyCap?: string;
+}
+
+export interface LeaderboardData {
+  topUsers: LeaderboardUser[];
+  rules: PointsRule[];
+}
+
+export type CommunityTab = 'developers' | 'lists' | 'blog' | 'az' | 'leaderboard';
+
+export interface ScheduledUpdate {
+  slug: string;
+  title: string;
+  scheduledAt: number; // epoch ms; installs always require explicit user confirmation
+}
+
 export interface AppSettings {
   libraryDir: string;
   downloadsDir: string;
@@ -250,6 +300,8 @@ export interface AppSettings {
   sfwBlurCovers: boolean;
   minimizeToTray: boolean;
   desktopNotifications: boolean;
+  autoCheckUpdatesOnLaunch: boolean;
+  scheduledUpdates: ScheduledUpdate[];
   accentPreset: AccentPreset;
   viewMode: ViewMode;
   privacyPinEnabled: boolean;
@@ -436,6 +488,11 @@ export interface LZLauncherAPI {
     getVersionNotes: (slug: string, versionId: number) => Promise<string>;
     getGameStats: (slug: string) => Promise<GameStatsSummary | null>;
     getGameComments: (gameId: number) => Promise<{ comments: GameCommentItem[]; totalCount: number }>;
+    getDevelopers: (forceRefresh?: boolean) => Promise<DeveloperItem[]>;
+    getBlogPosts: (forceRefresh?: boolean) => Promise<BlogPostItem[]>;
+    getAzGames: (forceRefresh?: boolean) => Promise<AzGameEntry[]>;
+    getLeaderboard: (forceRefresh?: boolean) => Promise<LeaderboardData>;
+    getCommunityLists: (forceRefresh?: boolean) => Promise<ProfileListItem[]>;
     clearCache: () => Promise<void>;
   };
   // LewdZone Per-User Profile & Auth
@@ -443,6 +500,7 @@ export interface LZLauncherAPI {
     getState: () => Promise<LewdZoneAuthState>;
     refresh: () => Promise<LewdZoneAuthState>;
     loginWithCredentials: (usernameOrEmail: string, password: string) => Promise<LewdZoneAuthState>;
+    importSessionToken: (sessionToken: string) => Promise<LewdZoneAuthState>;
     logout: () => Promise<LewdZoneAuthState>;
     getGameStates: (gameIds: number[]) => Promise<LewdZoneGameUserState>;
     toggleFavorite: (gameId: number) => Promise<{ ok: boolean; isFavorited: boolean }>;

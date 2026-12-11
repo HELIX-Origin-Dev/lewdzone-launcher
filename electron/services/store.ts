@@ -103,6 +103,8 @@ function getDefaultSettings(): AppSettings {
     sfwBlurCovers: false,
     minimizeToTray: true,
     desktopNotifications: true,
+    autoCheckUpdatesOnLaunch: true,
+    scheduledUpdates: [],
     accentPreset: 'crimson',
     viewMode: 'grid',
     privacyPinEnabled: false,

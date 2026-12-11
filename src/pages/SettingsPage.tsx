@@ -11,6 +11,7 @@ import {
   LogOut,
   MessageSquare,
   Palette,
+  RefreshCw,
   RotateCcw,
   Server,
   ShieldCheck,
@@ -25,6 +26,7 @@ import { useLauncher } from '@/context/LauncherContext';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { DiscordButton } from '@/components/ui/DiscordButton';
+import { SessionTokenSignIn } from '@/components/SessionTokenSignIn';
 import styles from './SettingsPage.module.scss';
 
 type VaultKey = 'pixeldrainApiKey' | 'gofileToken' | 'fileknotCookie' | 'transfazeCookie';
@@ -241,6 +243,8 @@ export const SettingsPage: React.FC = () => {
                 </Button>
               </div>
             </form>
+
+            <SessionTokenSignIn />
           </>
         )}
       </section>
@@ -421,6 +425,28 @@ export const SettingsPage: React.FC = () => {
             onClick={() => updateSettings({ desktopNotifications: !settings.desktopNotifications })}
           >
             {settings.desktopNotifications ? 'Enabled' : 'Disabled'}
+          </Button>
+        </div>
+
+        <div className={styles.row}>
+          <div className={styles.rowInfo}>
+            <strong>
+              <RefreshCw size={13} style={{ verticalAlign: -2, marginRight: 5 }} />
+              Check for Game Updates on Launch
+            </strong>
+            <span>
+              Compare installed versions with the latest LewdZone releases when the launcher starts.
+              You will always be notified and can choose when to install an update.
+            </span>
+          </div>
+          <Button
+            variant={settings.autoCheckUpdatesOnLaunch ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() =>
+              updateSettings({ autoCheckUpdatesOnLaunch: !settings.autoCheckUpdatesOnLaunch })
+            }
+          >
+            {settings.autoCheckUpdatesOnLaunch ? 'Enabled' : 'Disabled'}
           </Button>
         </div>
 

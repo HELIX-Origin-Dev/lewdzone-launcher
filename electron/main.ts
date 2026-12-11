@@ -31,7 +31,12 @@ import {
   getGameComments,
   getGameDetail,
   getGameStats,
+  getAzGames,
+  getBlogPosts,
+  getCommunityLists,
+  getDevelopers,
   getHomeData,
+  getLeaderboard,
   getVersionNotes,
   searchQuick,
 } from './services/lewdzoneClient';
@@ -45,6 +50,7 @@ import {
   fetchRemoteGameStates,
   getAuthState,
   loginWithCredentials,
+  importSessionToken,
   logoutLewdZone,
   markNotificationsRead,
   onAuthStateChanged,
@@ -146,6 +152,22 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('com.helixorigin.lz-launcher');
 }
 installGlobalWebContentsSecurity(app);
+
+// Enforce a single running instance. A second launch focuses the existing window
+// instead of spawning an unauthenticated copy that shares the same profile.
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      showMainWindow();
+    } else {
+      void createMainWindow();
+    }
+  });
+}
+
 const isDev =
   !app.isPackaged &&
   (process.argv.includes('--dev') ||
@@ -268,7 +290,11 @@ async function createMainWindow(): Promise<void> {
 
   const isMac = process.platform === 'darwin';
   const iconPath = await resolveAppIconPath();
-  setAuthServiceContext({ onSessionChanged: () => clearStoreCache() });
+  setAuthServiceContext({
+    onSessionChanged: () => {
+      void clearStoreCache();
+    },
+  });
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 880,
@@ -403,6 +429,21 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle('store:getGameStats', (_e, slug: string) => getGameStats(slug));
   ipcMain.handle('store:getGameComments', (_e, gameId: number) => getGameComments(gameId));
+  ipcMain.handle('store:getDevelopers', (_e, forceRefresh?: boolean) =>
+    getDevelopers(Boolean(forceRefresh))
+  );
+  ipcMain.handle('store:getBlogPosts', (_e, forceRefresh?: boolean) =>
+    getBlogPosts(Boolean(forceRefresh))
+  );
+  ipcMain.handle('store:getAzGames', (_e, forceRefresh?: boolean) =>
+    getAzGames(Boolean(forceRefresh))
+  );
+  ipcMain.handle('store:getLeaderboard', (_e, forceRefresh?: boolean) =>
+    getLeaderboard(Boolean(forceRefresh))
+  );
+  ipcMain.handle('store:getCommunityLists', (_e, forceRefresh?: boolean) =>
+    getCommunityLists(Boolean(forceRefresh))
+  );
   ipcMain.handle('store:clearCache', () => clearStoreCache());
 
   // LewdZone Per-User Profile & Auth
@@ -410,6 +451,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle('auth:refresh', () => refreshAuthState());
   ipcMain.handle('auth:loginWithCredentials', (_e, usernameOrEmail: string, password: string) =>
     loginWithCredentials(usernameOrEmail, password)
+  );
+  ipcMain.handle('auth:importSessionToken', (_e, sessionToken: string) =>
+    importSessionToken(sessionToken)
   );
   ipcMain.handle('auth:logout', () => logoutLewdZone());
   ipcMain.handle('auth:getGameStates', (_e, gameIds: number[]) => fetchRemoteGameStates(gameIds || []));
@@ -684,6 +728,7 @@ function registerIpcHandlers(): void {
 }
 
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   registerIpcHandlers();
   onDownloadsChanged((all) => broadcast('downloads:updated', all));
   onLibraryChanged((games) => broadcast('library:updated', games));

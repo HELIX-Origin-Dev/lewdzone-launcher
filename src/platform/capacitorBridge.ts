@@ -63,6 +63,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   sfwBlurCovers: false,
   minimizeToTray: false,
   desktopNotifications: true,
+  autoCheckUpdatesOnLaunch: true,
+  scheduledUpdates: [],
   accentPreset: 'crimson',
   viewMode: 'grid',
   privacyPinEnabled: false,
@@ -551,6 +553,11 @@ export function installCapacitorBridge(): void {
         }
       },
       getGameStats: async () => null,
+      getDevelopers: async () => [],
+      getBlogPosts: async () => [],
+      getAzGames: async () => [],
+      getLeaderboard: async () => ({ topUsers: [], rules: [] }),
+      getCommunityLists: async () => [],
       getGameComments: async () => ({ comments: [], totalCount: 0 }),
       clearCache: async () => {
         memCache.clear();
@@ -561,6 +568,9 @@ export function installCapacitorBridge(): void {
       refresh: async () => ({ isAuthenticated: false, user: null }),
       loginWithCredentials: async () => {
         throw new Error('LewdZone profile sign-in is currently supported on Desktop.');
+      },
+      importSessionToken: async () => {
+        throw new Error('LewdZone session-token sign-in is currently supported on Desktop.');
       },
       logout: async () => ({ isAuthenticated: false, user: null }),
       getGameStates: async () => ({ favorites: {}, shelves: {} }),

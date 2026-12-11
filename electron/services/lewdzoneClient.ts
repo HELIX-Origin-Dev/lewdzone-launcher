@@ -1,12 +1,18 @@
 import fs from 'fs';
+import fsp from 'fs/promises';
 import path from 'path';
 import type {
+  AzGameEntry,
+  BlogPostItem,
   CatalogQuery,
   CatalogResult,
+  DeveloperItem,
   GameCommentItem,
   GameDetail,
   GameStatsSummary,
   HomeData,
+  LeaderboardData,
+  ProfileListItem,
   QuickSearchItem,
   TagItem,
 } from '../../shared/types';
@@ -15,12 +21,17 @@ import {
   buildCatalogUrl,
   LEWDZONE_BASE_URL,
   mergeMirrorLists,
+  parseAzGamesHtml,
+  parseBlogHtml,
   parseCatalogHtml,
   parseCatalogTagsHtml,
+  parseDevelopersHtml,
   parseGameDetailHtml,
   parseHomeFeaturedHtml,
   parseHomeRailsHtml,
+  parseLeaderboardHtml,
   parsePlatformsPayload,
+  parseProfileListsHtml,
   parseSiteDiscordUrl,
   resolveLewdZoneUrl,
 } from '../../shared/lewdzoneParser';
@@ -52,12 +63,175 @@ class TtlCache {
   clear(): void {
     this.map.clear();
   }
+  snapshot(): Array<[string, CacheEntry<unknown>]> {
+    return [...this.map.entries()];
+  }
 }
 
 const cache = new TtlCache();
 
+const DISK_CACHE_FILE = 'storefront-cache.json';
+// v2 = encrypted payload (v1 was plaintext JSON and is discarded on sight).
+const DISK_CACHE_VERSION = 2;
+const MAX_DISK_CACHE_ENTRIES = 200;
+const DISK_CACHE_WRITE_DELAY_MS = 1200;
+
+let hydratePromise: Promise<void> | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let persistGeneration = 0;
+
+function diskCachePath(): string {
+  return path.join(getStandardAppDirs().cacheDir, DISK_CACHE_FILE);
+}
+
+/**
+ * Resolves Electron's OS-backed encryption (DPAPI on Windows, Keychain on macOS,
+ * libsecret/kwallet on Linux). Returns null when unavailable or when Linux fell
+ * back to the `basic_text` backend, which is not real encryption. Callers must
+ * refuse to persist sensitive data in that case.
+ */
+function getSafeStorage(): typeof import('electron').safeStorage | null {
+  if (!isElectronRuntime()) return null;
+  try {
+    const { safeStorage } = require('electron') as typeof import('electron');
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    if (process.platform === 'linux') {
+      const backend = safeStorage.getSelectedStorageBackend?.();
+      if (backend === 'basic_text') return null;
+    }
+    return safeStorage;
+  } catch {
+    return null;
+  }
+}
+
+async function hydrateCache(): Promise<void> {
+  if (!isElectronRuntime()) return;
+  if (!hydratePromise) {
+    hydratePromise = (async () => {
+      const target = diskCachePath();
+      try {
+        const raw = await fsp.readFile(target);
+        const safeStorage = getSafeStorage();
+        if (!safeStorage) {
+          // Encryption may not be ready yet; keep the file and skip hydration
+          // rather than deleting a valid encrypted cache.
+          return;
+        }
+        // A legacy v1 file was plaintext JSON. Remove it without parsing.
+        if (raw.length > 0 && raw[0] === 0x7b /* '{' */) {
+          await fsp.rm(target, { force: true }).catch(() => undefined);
+          return;
+        }
+        let json: string;
+        try {
+          json = safeStorage.decryptString(raw);
+        } catch {
+          // Foreign key or corrupt payload: discard rather than risk exposure.
+          await fsp.rm(target, { force: true }).catch(() => undefined);
+          return;
+        }
+        const parsed = JSON.parse(json) as {
+          version?: number;
+          entries?: Record<string, CacheEntry<unknown>>;
+        };
+        if (parsed.version !== DISK_CACHE_VERSION || !parsed.entries) return;
+        const now = Date.now();
+        for (const [key, entry] of Object.entries(parsed.entries)) {
+          if (!entry || typeof entry.expiresAt !== 'number' || entry.expiresAt <= now) continue;
+          cache.set(key, entry.data, entry.expiresAt - now);
+        }
+      } catch {
+        // Missing or corrupt cache is harmless: fall back to a live fetch.
+      }
+    })();
+  }
+  return hydratePromise;
+}
+
+async function persistCache(): Promise<void> {
+  if (!isElectronRuntime()) return;
+  const generation = persistGeneration;
+  try {
+    // Storefront data includes signed mirror URLs and transfer tokens, so it is
+    // only ever written through the OS keystore. Without it, skip disk entirely.
+    const safeStorage = getSafeStorage();
+    if (!safeStorage) return;
+
+    const now = Date.now();
+    const entries = cache
+      .snapshot()
+      .filter(([, entry]) => entry.expiresAt > now)
+      .sort((a, b) => b[1].expiresAt - a[1].expiresAt)
+      .slice(0, MAX_DISK_CACHE_ENTRIES);
+    if (entries.length === 0) {
+      await fsp.rm(diskCachePath(), { force: true }).catch(() => undefined);
+      return;
+    }
+
+    const target = diskCachePath();
+    await fsp.mkdir(path.dirname(target), { recursive: true });
+    const payload = JSON.stringify({
+      version: DISK_CACHE_VERSION,
+      savedAt: now,
+      entries: Object.fromEntries(entries),
+    });
+    const encrypted = safeStorage.encryptString(payload);
+    const tmp = `${target}.tmp`;
+    await fsp.writeFile(tmp, encrypted, { mode: 0o600 });
+    // The cache may have been cleared while this write was in flight. Drop the
+    // staged file instead of letting it resurrect old (possibly auth-scoped) data.
+    if (generation !== persistGeneration) {
+      await fsp.rm(tmp, { force: true }).catch(() => undefined);
+      return;
+    }
+    await fsp.rename(tmp, target);
+  } catch {
+    // Persistence is best-effort; never break live storefront fetches.
+  }
+}
+
+function schedulePersist(): void {
+  if (!isElectronRuntime()) return;
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    void persistCache();
+  }, DISK_CACHE_WRITE_DELAY_MS);
+}
+
+async function cacheGet<T>(key: string): Promise<T | null> {
+  await hydrateCache();
+  return cache.get<T>(key);
+}
+
+function cacheSet<T>(key: string, data: T, ttlMs: number): void {
+  cache.set(key, data, ttlMs);
+  schedulePersist();
+}
+
+function cacheDelete(key: string): void {
+  cache.delete(key);
+  schedulePersist();
+}
+
 function isElectronRuntime(): boolean {
   return Boolean(process.versions && (process.versions as Record<string, string | undefined>).electron);
+}
+
+/**
+ * Separates auth-only cache entries from public ones. Authenticated detail pages
+ * include unlocked community mirrors, so a guest must never read a member cache
+ * entry (and vice versa) even if a session-change clear is missed.
+ */
+function authCacheScope(): 'auth' | 'guest' {
+  if (!isElectronRuntime()) return 'guest';
+  try {
+    const { getAuthState } = require('./authService') as typeof import('./authService');
+    return getAuthState().isAuthenticated ? 'auth' : 'guest';
+  } catch {
+    return 'guest';
+  }
 }
 
 async function performFetch(url: string, accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'): Promise<Response> {
@@ -87,7 +261,7 @@ async function fetchHtml(url: string): Promise<string> {
 export async function getHomeData(forceRefresh = false): Promise<HomeData> {
   const key = 'home';
   if (!forceRefresh) {
-    const hit = cache.get<HomeData>(key);
+    const hit = await cacheGet<HomeData>(key);
     if (hit) return hit;
   }
 
@@ -116,19 +290,19 @@ export async function getHomeData(forceRefresh = false): Promise<HomeData> {
     discordUrl: parseSiteDiscordUrl(homeHtml),
   };
 
-  cache.set(key, data, 5 * 60 * 1000);
+  cacheSet(key, data, 5 * 60 * 1000);
   return data;
 }
 
 export async function getCatalog(query: CatalogQuery): Promise<CatalogResult> {
   const { page, url } = buildCatalogUrl(query);
   const cacheKey = `catalog:${url}`;
-  const hit = cache.get<CatalogResult>(cacheKey);
+  const hit = await cacheGet<CatalogResult>(cacheKey);
   if (hit) return hit;
 
   const html = await fetchHtml(url);
   const result = parseCatalogHtml(html, page);
-  cache.set(cacheKey, result, 3 * 60 * 1000);
+  cacheSet(cacheKey, result, 3 * 60 * 1000);
   return result;
 }
 
@@ -138,9 +312,9 @@ export async function getGameDetail(
   version?: string
 ): Promise<GameDetail> {
   const verKey = (version || '').trim();
-  const key = `game:${slug}:${verKey || 'latest'}`;
+  const key = `game:${slug}:${verKey || 'latest'}:${authCacheScope()}`;
   if (!forceRefresh) {
-    const hit = cache.get<GameDetail>(key);
+    const hit = await cacheGet<GameDetail>(key);
     if (hit) return hit;
   }
 
@@ -178,23 +352,75 @@ export async function getGameDetail(
     }
   }
 
-  cache.set(key, detail, 10 * 60 * 1000);
+  cacheSet(key, detail, 10 * 60 * 1000);
   return detail;
 }
 
-export function clearStoreCache(): void {
+export async function clearStoreCache(): Promise<void> {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  persistGeneration += 1;
   cache.clear();
+  // Keep the hydration promise resolved so a later read cannot re-import the
+  // previous session's entries before the disk file is removed.
+  hydratePromise = Promise.resolve();
+  if (!isElectronRuntime()) return;
+  try {
+    await fsp.rm(diskCachePath(), { force: true });
+  } catch {
+    // Best-effort: a stale file is harmless once the in-memory map is empty.
+  }
 }
 
 export function clearGameCommentsCache(gameId: number): void {
-  cache.delete(`comments:${gameId}`);
+  cacheDelete(`comments:${gameId}`);
+}
+
+async function fetchCommunity<T>(
+  key: string,
+  path: string,
+  parse: (html: string) => T,
+  ttlMs: number,
+  forceRefresh: boolean
+): Promise<T> {
+  const cacheKey = `community:${key}`;
+  if (!forceRefresh) {
+    const hit = await cacheGet<T>(cacheKey);
+    if (hit) return hit;
+  }
+  const html = await fetchHtml(`${LEWDZONE_BASE_URL}${path}`);
+  const data = parse(html);
+  cacheSet(cacheKey, data, ttlMs);
+  return data;
+}
+
+export function getDevelopers(forceRefresh = false): Promise<DeveloperItem[]> {
+  return fetchCommunity('developers', '/developers/', parseDevelopersHtml, 30 * 60 * 1000, forceRefresh);
+}
+
+export function getBlogPosts(forceRefresh = false): Promise<BlogPostItem[]> {
+  return fetchCommunity('blog', '/blog/', parseBlogHtml, 30 * 60 * 1000, forceRefresh);
+}
+
+export function getAzGames(forceRefresh = false): Promise<AzGameEntry[]> {
+  return fetchCommunity('az', '/a-z-games/', parseAzGamesHtml, 60 * 60 * 1000, forceRefresh);
+}
+
+export function getLeaderboard(forceRefresh = false): Promise<LeaderboardData> {
+  return fetchCommunity('leaderboard', '/leaderboard/', parseLeaderboardHtml, 10 * 60 * 1000, forceRefresh);
+}
+
+export function getCommunityLists(forceRefresh = false): Promise<ProfileListItem[]> {
+  return fetchCommunity('lists', '/lists/', parseProfileListsHtml, 30 * 60 * 1000, forceRefresh);
 }
 
 export async function searchQuick(query: string): Promise<QuickSearchItem[]> {
   const q = query.trim();
   if (q.length < 2) return [];
   const cacheKey = `qsearch:${q.toLowerCase()}`;
-  const hit = cache.get<QuickSearchItem[]>(cacheKey);
+  const hit = await cacheGet<QuickSearchItem[]>(cacheKey);
   if (hit) return hit;
 
   const res = await performFetch(
@@ -224,14 +450,14 @@ export async function searchQuick(query: string): Promise<QuickSearchItem[]> {
       engine: String(g.engine || ''),
       developer: String(g.developer || ''),
     }));
-  cache.set(cacheKey, items, 2 * 60 * 1000);
+  cacheSet(cacheKey, items, 2 * 60 * 1000);
   return items;
 }
 
 export async function getVersionNotes(slug: string, versionId: number): Promise<string> {
   if (!slug || !versionId) return '';
   const cacheKey = `vnotes:${slug}:${versionId}`;
-  const hit = cache.get<string>(cacheKey);
+  const hit = await cacheGet<string>(cacheKey);
   if (hit !== null) return hit;
 
   const res = await performFetch(
@@ -243,14 +469,14 @@ export async function getVersionNotes(slug: string, versionId: number): Promise<
   const rawHtml = String(json?.html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/on[a-z]+\s*=\s*(['"]).*?\1/gi, '');
-  cache.set(cacheKey, rawHtml, 10 * 60 * 1000);
+  cacheSet(cacheKey, rawHtml, 10 * 60 * 1000);
   return rawHtml;
 }
 
 export async function getGameStats(slug: string): Promise<GameStatsSummary | null> {
   if (!slug) return null;
   const cacheKey = `gstats:${slug}`;
-  const hit = cache.get<GameStatsSummary>(cacheKey);
+  const hit = await cacheGet<GameStatsSummary>(cacheKey);
   if (hit) return hit;
 
   try {
@@ -281,7 +507,7 @@ export async function getGameStats(slug: string): Promise<GameStatsSummary | nul
       downloadsTotal: Number(json?.stats?.downloads?.total || 0),
       downloadsLast30: Number(json?.stats?.downloads?.last30 || 0),
     };
-    cache.set(cacheKey, summary, 5 * 60 * 1000);
+    cacheSet(cacheKey, summary, 5 * 60 * 1000);
     return summary;
   } catch {
     return null;
@@ -293,7 +519,7 @@ export async function getGameComments(
 ): Promise<{ comments: GameCommentItem[]; totalCount: number }> {
   if (!gameId || gameId <= 0) return { comments: [], totalCount: 0 };
   const cacheKey = `comments:${gameId}`;
-  const hit = cache.get<{ comments: GameCommentItem[]; totalCount: number }>(cacheKey);
+  const hit = await cacheGet<{ comments: GameCommentItem[]; totalCount: number }>(cacheKey);
   if (hit) return hit;
 
   try {
@@ -325,7 +551,7 @@ export async function getGameComments(
       repliesCount: Number(c.moreReplies || 0) + (Array.isArray(c.replies) ? c.replies.length : 0),
     }));
     const result = { comments, totalCount: Number(json.totalCount ?? comments.length) };
-    cache.set(cacheKey, result, 3 * 60 * 1000);
+    cacheSet(cacheKey, result, 3 * 60 * 1000);
     return result;
   } catch {
     return { comments: [], totalCount: 0 };
@@ -345,7 +571,7 @@ function tagsCacheFile(): string {
 export async function getDynamicCatalogTags(forceRefresh = false): Promise<TagItem[]> {
   const memKey = 'dynamic-tags';
   if (!forceRefresh) {
-    const hit = cache.get<TagItem[]>(memKey);
+    const hit = await cacheGet<TagItem[]>(memKey);
     if (hit) return hit;
 
     const file = tagsCacheFile();
@@ -361,7 +587,7 @@ export async function getDynamicCatalogTags(forceRefresh = false): Promise<TagIt
           parsed.tags.length > 0 &&
           Date.now() - parsed.fetchedAt < TAGS_CACHE_TTL_MS
         ) {
-          cache.set(memKey, parsed.tags, 30 * 60 * 1000);
+          cacheSet(memKey, parsed.tags, 30 * 60 * 1000);
           return parsed.tags;
         }
       } catch {
@@ -375,7 +601,7 @@ export async function getDynamicCatalogTags(forceRefresh = false): Promise<TagIt
     const tags = parseCatalogTagsHtml(html);
 
     if (tags.length > 0) {
-      cache.set(memKey, tags, 30 * 60 * 1000);
+      cacheSet(memKey, tags, 30 * 60 * 1000);
       const file = tagsCacheFile();
       if (file) {
         try {

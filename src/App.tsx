@@ -3,7 +3,9 @@ import { LauncherProvider, useLauncher } from '@/context/LauncherContext';
 import { TitleBar } from '@/components/TitleBar';
 import { Sidebar } from '@/components/Sidebar';
 import { DiscoverPage } from '@/pages/DiscoverPage';
+import { DashboardPage } from '@/pages/DashboardPage';
 import { CatalogPage } from '@/pages/CatalogPage';
+import { CommunityPage } from '@/pages/CommunityPage';
 import { GameDetailPage } from '@/pages/GameDetailPage';
 import { LibraryPage } from '@/pages/LibraryPage';
 import { DownloadsPage } from '@/pages/DownloadsPage';
@@ -18,10 +20,14 @@ const AppShell: React.FC = () => {
 
   const renderPage = () => {
     switch (view) {
+      case 'dashboard':
+        return <DashboardPage />;
       case 'discover':
         return <DiscoverPage />;
       case 'catalog':
         return <CatalogPage />;
+      case 'community':
+        return <CommunityPage />;
       case 'detail':
         return selectedSlug ? <GameDetailPage slug={selectedSlug} /> : <DiscoverPage />;
       case 'library':

@@ -1,19 +1,24 @@
 import * as cheerio from 'cheerio';
 import type {
+  AzGameEntry,
+  BlogPostItem,
   CatalogQuery,
   CatalogResult,
+  DeveloperItem,
   ExtraLink,
   GameDetail,
   GameRequestItem,
   GameRequestStatus,
   GameSummary,
   GameVersionEntry,
+  LeaderboardData,
   MirrorLink,
   MirrorPlatform,
   ProfileListItem,
   TagItem,
 } from './types';
 import { getHostMeta } from './hosts';
+import { normalizeGameSummaries, normalizeGameSummary } from './gameSummary';
 import { normalizeDiscordInviteUrl } from './links';
 import { decodeTransferToken, extractTokenFromHref } from './transfer';
 
@@ -155,6 +160,8 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
   const title =
     cleanText($card.find('a.gc-title').first().text()) ||
     cleanText($card.find('a.gc-cover').first().attr('aria-label') || '') ||
+    cleanText($img.attr('alt') || '') ||
+    cleanText($card.find('a.gc-cover').first().attr('title') || '') ||
     slug;
 
   const developer = cleanText($card.find('.gc-sub a').first().text());
@@ -213,10 +220,10 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
     }
   });
 
-  return {
+  return normalizeGameSummary({
     slug,
     url: resolveLewdZoneUrl(href),
-    title: title || slug,
+    title,
     version,
     developer,
     excerpt,
@@ -230,7 +237,7 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
     rating,
     updatedAt: updatedAt || undefined,
     views: views || undefined,
-  };
+  });
 }
 
 function parseLegacyCompactCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
@@ -252,10 +259,10 @@ function parseLegacyCompactCard($: cheerio.CheerioAPI, el: any): GameSummary | n
   const excerpt = cleanText($card.find('.content').text());
   const developer = cleanText($card.find('.developer').text());
 
-  return {
+  return normalizeGameSummary({
     slug,
     url: resolveLewdZoneUrl(href),
-    title: title || slug,
+    title,
     version,
     developer,
     excerpt,
@@ -266,7 +273,7 @@ function parseLegacyCompactCard($: cheerio.CheerioAPI, el: any): GameSummary | n
     engine,
     platforms: [],
     tags: [],
-  };
+  });
 }
 
 export function buildCatalogUrl(query: CatalogQuery): { page: number; url: string } {
@@ -393,7 +400,7 @@ export function parseHomeFeaturedHtml(homeHtml: string, fallbackPopular: GameSum
     }
   }
 
-  return featured;
+  return normalizeGameSummaries(featured);
 }
 
 export function parseHomeRailsHtml(homeHtml: string): {
@@ -502,8 +509,17 @@ export function parseProfileCollectionHtml(html: string): GameSummary[] {
       if (!slug || seen.has(slug)) return;
       seen.add(slug);
       const $card = $(a).closest('li, article, div');
-      const img = $card.find('img').first().attr('src') || '';
-      const title = cleanText($(a).text()) || slug;
+      const $img = $card.find('img').first();
+      const img = $img.attr('src') || '';
+      // Image-only profile links have no anchor text. Prefer real labels before
+      // falling back to a humanized slug so cards never show raw URL slugs.
+      const label =
+        cleanText($(a).text()) ||
+        cleanText($(a).attr('title') || '') ||
+        cleanText($(a).attr('aria-label') || '') ||
+        cleanText($img.attr('alt') || '') ||
+        cleanText($card.find('h1, h2, h3, h4, h5').first().text());
+      const title = label && label !== slug ? label : slug;
       games.push({
         slug,
         url: resolveLewdZoneUrl(href),
@@ -522,7 +538,135 @@ export function parseProfileCollectionHtml(html: string): GameSummary[] {
     });
   }
 
-  return games;
+  return normalizeGameSummaries(games);
+}
+
+export function parseDevelopersHtml(html: string): DeveloperItem[] {
+  const $ = cheerio.load(html);
+  const items: DeveloperItem[] = [];
+  const seen = new Set<string>();
+
+  $('a[href^="/developer/"]').each((_, a) => {
+    const $a = $(a);
+    const href = $a.attr('href') || '';
+    const slug = href.match(/^\/developer\/([^/?#]+)/)?.[1] || '';
+    if (!slug || seen.has(slug)) return;
+    const name =
+      cleanText($a.find('span.font-semibold').first().text()) ||
+      cleanText($a.find('h2, h3').first().text());
+    // Navigation/plain links have no card title and are intentionally skipped.
+    if (!name) return;
+
+    const statsText = cleanText($a.find('.tabular-nums').first().text());
+    const gameCountRaw = statsText.match(/(\d[\d,]*)\s+games?/i)?.[1];
+    const plays = cleanText($a.find('span.inline-flex').first().text()) || undefined;
+    const covers = $a
+      .find('img')
+      .map((__, img) => resolveLewdZoneUrl($(img).attr('src') || ''))
+      .get()
+      .filter(Boolean)
+      .slice(0, 3);
+
+    seen.add(slug);
+    items.push({
+      slug,
+      name,
+      url: resolveLewdZoneUrl(href),
+      gameCount: gameCountRaw ? Number(gameCountRaw.replace(/,/g, '')) : undefined,
+      plays,
+      covers,
+    });
+  });
+
+  return items;
+}
+
+export function parseBlogHtml(html: string): BlogPostItem[] {
+  const $ = cheerio.load(html);
+  const posts: BlogPostItem[] = [];
+  const seen = new Set<string>();
+
+  $('a.bg-card.p-4[href], a.bg-card.p-3[href]').each((_, a) => {
+    const $a = $(a);
+    const href = $a.attr('href') || '';
+    const slug = href.replace(/^https?:\/\/[^/]+/i, '').split('/').filter(Boolean)[0] || '';
+    const title = cleanText($a.find('h2').first().text());
+    if (!slug || !title || seen.has(slug)) return;
+    seen.add(slug);
+    posts.push({
+      slug,
+      title,
+      url: resolveLewdZoneUrl(href),
+      date: cleanText($a.find('span.text-xs').first().text()) || undefined,
+      excerpt: cleanText($a.find('p').first().text()) || undefined,
+    });
+  });
+
+  return posts;
+}
+
+export function parseAzGamesHtml(html: string): AzGameEntry[] {
+  const $ = cheerio.load(html);
+  const entries: AzGameEntry[] = [];
+  const seen = new Set<string>();
+
+  $('li.break-inside-avoid a[href^="/game/"]').each((_, a) => {
+    const $a = $(a);
+    const href = $a.attr('href') || '';
+    const slug = slugFromUrl(href);
+    const title = cleanText($a.text());
+    if (!slug || !title || seen.has(slug)) return;
+    seen.add(slug);
+    entries.push({ slug, title, url: resolveLewdZoneUrl(href) });
+  });
+
+  return entries;
+}
+
+export function parseLeaderboardHtml(html: string): LeaderboardData {
+  const $ = cheerio.load(html);
+  const topUsers: LeaderboardData['topUsers'] = [];
+  const seen = new Set<string>();
+
+  $('a[href^="/user/"]').each((_, a) => {
+    const $a = $(a);
+    const href = $a.attr('href') || '';
+    const username =
+      cleanText($a.find('.flair-prize-name').first().text()) || cleanText($a.text());
+    if (!username) return;
+    const key = href.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    const $flair = $a.find('.flair-prize-name').first();
+    const tier = $flair.attr('data-tier') || '';
+    const note = $flair.attr('title') || '';
+    topUsers.push({
+      username,
+      url: resolveLewdZoneUrl(href),
+      tier: tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : undefined,
+      note: note || undefined,
+    });
+  });
+
+  const rules: LeaderboardData['rules'] = [];
+  $('table tr').each((_, tr) => {
+    const tds = $(tr).find('td');
+    if (tds.length < 2) return;
+    const $action = tds.eq(0);
+    const $points = tds.eq(1);
+    const action = cleanText($action.clone().children().remove().end().text());
+    const points = cleanText($points.clone().children().remove().end().text());
+    if (!action || !points) return;
+    rules.push({
+      action,
+      description: cleanText($action.find('span').first().text()) || undefined,
+      points,
+      dailyCap: cleanText($points.find('span').first().text()) || undefined,
+    });
+  });
+
+  return { topUsers, rules };
 }
 
 export function parseGameRequestsHtml(
@@ -1373,7 +1517,7 @@ export function parseGameDetailHtml(html: string, slug: string, url: string): Ga
     versions: versions.length > 0 ? versions : undefined,
     extras,
     webPlayUrls,
-    relatedGames,
+    relatedGames: normalizeGameSummaries(relatedGames),
     reportBrokenUrl,
     requestUpdateUrl,
   };

@@ -23,41 +23,8 @@
   flex-direction: row;
   align-items: stretch;
 
-  .mediaWrap {
-    width: 210px;
-    aspect-ratio: auto;
-    min-height: 118px;
-    flex-shrink: 0;
-  }
-
   .body {
     padding: 10px 14px;
-  }
-}
-
-.mediaWrap {
-  position: relative;
-  aspect-ratio: 16 / 9.5;
-  background: #0c0d14;
-  overflow: hidden;
-}
-
-.cover {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 360ms ease, filter 240ms ease;
-
-  .card:hover & {
-    transform: scale(1.04);
-  }
-}
-
-.blurred {
-  filter: blur(18px) brightness(0.75);
-
-  .card:hover & {
-    filter: blur(12px) brightness(0.85);
   }
 }
 

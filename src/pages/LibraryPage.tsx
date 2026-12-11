@@ -19,19 +19,17 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatPlaytime, formatShortDate, getPlatformLabel } from '@shared/format';
 import { useLauncher } from '@/context/LauncherContext';
-import { GameCard } from '@/components/GameCard';
+import { GameCover } from '@/components/GameCover';
 import { Button } from '@/components/ui/Button';
-import { CoverOverlayBadges } from '@/components/ui/CoverOverlayBadges';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GamePropertiesModal } from '@/components/GamePropertiesModal';
+import { UpdateCenterModal } from '@/components/UpdateCenterModal';
 import styles from './LibraryPage.module.scss';
 
 export const LibraryPage: React.FC = () => {
   const {
     library,
-    remoteFavoriteGames,
-    refreshFavorites,
     collections,
     runningSlugs,
     settings,
@@ -41,7 +39,9 @@ export const LibraryPage: React.FC = () => {
     launchGame,
     stopGame,
     toggleFavorite,
-    authState,
+    pendingUpdates,
+    openUpdateCenter,
+    checkForUpdates,
     notify,
   } = useLauncher();
 
@@ -62,10 +62,8 @@ export const LibraryPage: React.FC = () => {
   const filtered = useMemo(() => {
     const q = filterText.trim().toLowerCase();
     return library.filter((g) => {
-      if (selectedCollection === 'favorites' && !g.favorite) return false;
       if (
         selectedCollection !== 'all' &&
-        selectedCollection !== 'favorites' &&
         !(g.collections || []).includes(selectedCollection)
       ) {
         return false;
@@ -79,20 +77,9 @@ export const LibraryPage: React.FC = () => {
     });
   }, [library, filterText, selectedCollection]);
 
-  const remoteOnlyFavoriteGames = useMemo(() => {
-    if (selectedCollection !== 'favorites') return [];
-    const q = filterText.trim().toLowerCase();
-    return remoteFavoriteGames.filter((game) => {
-      if (library.some((installed) => installed.slug === game.slug && installed.favorite)) return false;
-      return !q || game.title.toLowerCase().includes(q) || game.developer.toLowerCase().includes(q);
-    });
-  }, [library, filterText, remoteFavoriteGames, selectedCollection]);
-
-  const favoriteCount =
-    library.filter((game) => game.favorite).length +
-    remoteFavoriteGames.filter(
-      (remote) => !library.some((installed) => installed.slug === remote.slug && installed.favorite)
-    ).length;
+  // My Library lists installed titles and real collections only. Favorites,
+  // lists, history, and the remote library are LewdZone profile sections, so
+  // they live in Profile instead of being duplicated as filters here.
 
   const propsGame = useMemo(
     () => (propsSlug ? library.find((g) => g.slug === propsSlug) || null : null),
@@ -119,13 +106,14 @@ export const LibraryPage: React.FC = () => {
   const onCheckUpdates = async () => {
     setCheckingUpdates(true);
     try {
-      const res = await window.lz.library.checkUpdates();
+      const res = await checkForUpdates();
       notify(
         res.updatesFound > 0
           ? `Checked ${res.checked} games: ${res.updatesFound} update(s) available!`
           : `Checked ${res.checked} games: everything is up to date.`,
         res.updatesFound > 0 ? 'info' : 'success'
       );
+      openUpdateCenter();
     } catch {
       notify('Failed to check for updates', 'danger');
     } finally {
@@ -196,7 +184,12 @@ export const LibraryPage: React.FC = () => {
             <List size={14} />
           </Button>
           <Button variant="secondary" onClick={onCheckUpdates} disabled={checkingUpdates || library.length === 0}>
-            <RefreshCw size={14} /> {checkingUpdates ? 'Checking...' : 'Check Updates'}
+            <RefreshCw size={14} />{' '}
+            {checkingUpdates
+              ? 'Checking...'
+              : pendingUpdates.length > 0
+                ? `Updates (${pendingUpdates.length})`
+                : 'Check Updates'}
           </Button>
           <Button variant="primary" onClick={() => setImportOpen(true)}>
             <FolderPlus size={14} /> Import Local Game
@@ -204,7 +197,7 @@ export const LibraryPage: React.FC = () => {
         </div>
       </div>
 
-      {(library.length > 0 || remoteFavoriteGames.length > 0) && (
+      {library.length > 0 && (
         <>
           <div className={styles.collectionsBar}>
             <button
@@ -212,19 +205,6 @@ export const LibraryPage: React.FC = () => {
               onClick={() => setSelectedCollection('all')}
             >
               All ({library.length})
-            </button>
-            <button
-              className={`${styles.colPill} ${selectedCollection === 'favorites' ? styles.colPillActive : ''}`}
-              onClick={() => {
-                setSelectedCollection('favorites');
-                if (authState.isAuthenticated) {
-                  void refreshFavorites().catch((err) =>
-                    notify(err instanceof Error ? err.message : 'Failed to sync Favorites.', 'danger')
-                  );
-                }
-              }}
-            >
-              <Heart size={12} /> Favorites ({favoriteCount})
             </button>
             {collections.map((col) => {
               const count = library.filter((g) => (g.collections || []).includes(col.id)).length;
@@ -286,8 +266,7 @@ export const LibraryPage: React.FC = () => {
         </>
       )}
 
-      {library.length === 0 &&
-      !(selectedCollection === 'favorites' && remoteOnlyFavoriteGames.length > 0) ? (
+      {library.length === 0 ? (
         <EmptyState
           icon={<Gamepad2 size={24} />}
           title="Your Library is empty"
@@ -304,42 +283,36 @@ export const LibraryPage: React.FC = () => {
           }
         />
       ) : (
-        <div className={isList ? styles.listLayout : styles.grid}>
-          {filtered.map((game) => {
+        <>
+          <div className={isList ? styles.listLayout : styles.grid}>
+            {filtered.map((game) => {
             const isRunning = runningSlugs.has(game.slug);
             return (
               <article key={game.slug} className={styles.card}>
-                <div className={styles.coverWrap} onClick={() => openGame(game.slug)}>
-                  {game.coverUrl ? (
-                    <img
-                      src={game.coverUrl}
-                      alt={game.title}
-                      className={blur ? styles.blurred : ''}
-                    />
-                  ) : (
-                    <div className={styles.coverFallback}>
-                      <Gamepad2 size={32} />
-                    </div>
-                  )}
-                  <CoverOverlayBadges
-                    left={[
-                      { key: 'engine', tone: 'neutral', label: game.engine || 'Game' },
-                      game.platform && {
-                        key: 'platform',
-                        tone: game.platform === 'android' ? 'info' : 'neutral',
-                        label: getPlatformLabel(game.platform),
-                      },
-                      { key: 'version', tone: 'neutral', label: `v${game.installedVersion}` },
-                    ]}
-                    right={[
-                      isRunning
-                        ? { key: 'running', tone: 'success', label: 'Running' }
-                        : game.hasUpdate
-                          ? { key: 'update', tone: 'accent', label: `Update: v${game.latestKnownVersion}` }
-                          : null,
-                    ]}
-                  />
-                </div>
+                <GameCover
+                  src={game.coverUrl}
+                  alt={game.title}
+                  blurred={blur}
+                  listMode={isList}
+                  className={styles.coverClickable}
+                  onClick={() => openGame(game.slug)}
+                  left={[
+                    { key: 'engine', tone: 'neutral', label: game.engine || 'Game' },
+                    game.platform && {
+                      key: 'platform',
+                      tone: game.platform === 'android' ? 'info' : 'neutral',
+                      label: getPlatformLabel(game.platform),
+                    },
+                    { key: 'version', tone: 'neutral', label: `v${game.installedVersion}` },
+                  ]}
+                  right={[
+                    isRunning
+                      ? { key: 'running', tone: 'success', label: 'Running' }
+                      : game.hasUpdate
+                        ? { key: 'update', tone: 'accent', label: `Update: v${game.latestKnownVersion}` }
+                        : null,
+                  ]}
+                />
 
                 <div className={styles.body}>
                   <div className={styles.titleRow}>
@@ -418,10 +391,8 @@ export const LibraryPage: React.FC = () => {
               </article>
             );
           })}
-          {remoteOnlyFavoriteGames.map((game) => (
-            <GameCard key={game.slug} game={game} listMode={isList} />
-          ))}
         </div>
+        </>
       )}
 
       <Modal
@@ -490,6 +461,7 @@ export const LibraryPage: React.FC = () => {
         </div>
       </Modal>
       <GamePropertiesModal game={propsGame} onClose={() => setPropsSlug(null)} />
+      <UpdateCenterModal />
     </div>
   );
 };

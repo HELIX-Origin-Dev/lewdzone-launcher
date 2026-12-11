@@ -53,10 +53,28 @@ function stageBadge(stage: DownloadStage): { label: string; tone: BadgeTone } {
 export const DownloadsPage: React.FC = () => {
   const { downloads, settings, openGame, launchGame, navigate } = useLauncher();
   const [openLogs, setOpenLogs] = useState<Record<string, boolean>>({});
+  const [filter, setFilter] = useState<'all' | 'active' | 'paused' | 'finished'>('all');
 
-  const finishedCount = downloads.filter(
-    (d) => d.stage === 'completed' || d.stage === 'failed' || d.stage === 'cancelled'
-  ).length;
+  const isFinishedStage = (stage: DownloadStage) =>
+    stage === 'completed' || stage === 'failed' || stage === 'cancelled';
+  const isActiveStage = (stage: DownloadStage) =>
+    stage !== 'paused' && !isFinishedStage(stage);
+
+  const activeCount = downloads.filter((d) => isActiveStage(d.stage)).length;
+  const queuedCount = downloads.filter((d) => d.stage === 'queued').length;
+  const pausedCount = downloads.filter((d) => d.stage === 'paused').length;
+  const finishedCount = downloads.filter((d) => isFinishedStage(d.stage)).length;
+  const failedCount = downloads.filter((d) => d.stage === 'failed').length;
+  const totalSpeed = downloads
+    .filter((d) => isActiveStage(d.stage))
+    .reduce((sum, d) => sum + (d.speedBytesPerSec || 0), 0);
+
+  const visibleDownloads = downloads.filter((d) => {
+    if (filter === 'active') return isActiveStage(d.stage);
+    if (filter === 'paused') return d.stage === 'paused';
+    if (filter === 'finished') return isFinishedStage(d.stage);
+    return true;
+  });
 
   const limitKBps = settings?.speedLimitKBps || 0;
   const maxConc = settings?.maxConcurrentDownloads || 2;
@@ -86,6 +104,55 @@ export const DownloadsPage: React.FC = () => {
         )}
       </div>
 
+      {downloads.length > 0 && (
+        <>
+          <div className={styles.summary}>
+            <div className={styles.summaryCard}>
+              <span className={styles.summaryLabel}>Active</span>
+              <strong>{activeCount}</strong>
+            </div>
+            <div className={styles.summaryCard}>
+              <span className={styles.summaryLabel}>Queued</span>
+              <strong>{queuedCount}</strong>
+            </div>
+            <div className={styles.summaryCard}>
+              <span className={styles.summaryLabel}>Total Speed</span>
+              <strong>{totalSpeed > 0 ? formatSpeed(totalSpeed) : '—'}</strong>
+            </div>
+            <div className={styles.summaryCard}>
+              <span className={styles.summaryLabel}>Paused / Failed</span>
+              <strong>
+                {pausedCount} / {failedCount}
+              </strong>
+            </div>
+            <div className={styles.summaryCard}>
+              <span className={styles.summaryLabel}>Finished</span>
+              <strong>{finishedCount}</strong>
+            </div>
+          </div>
+
+          <div className={styles.filters}>
+            {(
+              [
+                ['all', `All (${downloads.length})`],
+                ['active', `Active (${activeCount})`],
+                ['paused', `Paused (${pausedCount})`],
+                ['finished', `Finished (${finishedCount})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`${styles.filterBtn} ${filter === id ? styles.filterActive : ''}`}
+                onClick={() => setFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
       {downloads.length === 0 ? (
         <EmptyState
           icon={<Download size={24} />}
@@ -97,9 +164,20 @@ export const DownloadsPage: React.FC = () => {
             </Button>
           }
         />
+      ) : visibleDownloads.length === 0 ? (
+        <EmptyState
+          icon={<Download size={22} />}
+          title={`No ${filter} downloads`}
+          description="Switch filters to see the rest of your download queue and history."
+          action={
+            <Button variant="secondary" onClick={() => setFilter('all')}>
+              Show All
+            </Button>
+          }
+        />
       ) : (
         <div className={styles.list}>
-          {downloads.map((task) => {
+          {visibleDownloads.map((task) => {
             const badge = stageBadge(task.stage);
             const isActive =
               task.stage !== 'completed' &&

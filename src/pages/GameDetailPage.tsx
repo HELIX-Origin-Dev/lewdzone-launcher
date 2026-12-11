@@ -9,6 +9,7 @@ import {
   Heart,
   Lock,
   MessageSquare,
+  PenLine,
   Play,
   RefreshCw,
   Server,
@@ -36,6 +37,9 @@ import styles from './GameDetailPage.module.scss';
 export interface GameDetailPageProps {
   slug: string;
 }
+
+const RATING_LABELS = ['', 'Terrible', 'Poor', 'Okay', 'Good', 'Excellent'];
+const REVIEW_MAX_LENGTH = 2000;
 
 export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
   const {
@@ -73,6 +77,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
   const [commentBusy, setCommentBusy] = useState(false);
   const [reviewSummary, setReviewSummary] = useState<GameReviewSummary | null>(null);
   const [ratingScore, setRatingScore] = useState(0);
+  const [hoverScore, setHoverScore] = useState(0);
   const [reviewDraft, setReviewDraft] = useState('');
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -512,75 +517,149 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({ slug }) => {
               <h2>
                 <Star size={16} /> Rate &amp; Review
               </h2>
-              <div className={styles.reviewSummary}>
-                {reviewSummary ? (
-                  <span>
-                    {reviewSummary.totalCount > 0
-                      ? `${reviewSummary.average.toFixed(2)}/5 · ${reviewSummary.totalCount.toLocaleString()} ratings`
-                      : 'No ratings yet'}
-                    {reviewSummary.userRating !== null ? ` · Your rating: ${reviewSummary.userRating}/5` : ''}
-                  </span>
-                ) : !reviewError ? (
-                  <span>Loading rating details...</span>
-                ) : null}
-              </div>
               {reviewError && <p className={styles.reviewError}>{reviewError}</p>}
-              {authState.isAuthenticated ? (
-                <form className={styles.reviewForm} onSubmit={submitReview}>
-                  <div className={styles.ratingControls}>
-                    <div className={styles.ratingStars} role="radiogroup" aria-label="Your rating">
-                      {[1, 2, 3, 4, 5].map((score) => (
-                        <button
-                          key={score}
-                          type="button"
-                          role="radio"
-                          aria-checked={ratingScore === score}
-                          aria-label={`${score} star${score === 1 ? '' : 's'}`}
-                          className={`${styles.ratingStar} ${ratingScore >= score ? styles.ratingStarActive : ''}`}
-                          onClick={() => setRatingScore(score)}
-                          disabled={reviewBusy}
+              <div className={styles.reviewLayout}>
+                <div className={styles.reviewScoreCard}>
+                  {reviewSummary ? (
+                    <>
+                      <span className={styles.reviewScoreValue}>
+                        {reviewSummary.totalCount > 0 ? reviewSummary.average.toFixed(2) : '—'}
+                      </span>
+                      <div
+                        className={styles.avgStars}
+                        aria-label={`Average rating ${reviewSummary.average.toFixed(2)} out of 5`}
+                      >
+                        <div className={styles.avgStarsRow}>
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star key={s} size={15} />
+                          ))}
+                        </div>
+                        <div
+                          className={styles.avgStarsFill}
+                          style={{
+                            width: `${Math.min(100, Math.max(0, (reviewSummary.average / 5) * 100))}%`,
+                          }}
                         >
-                          <Star size={18} />
-                        </button>
-                      ))}
-                    </div>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      disabled={reviewBusy || ratingScore < 1}
-                    >
-                      {reviewBusy ? 'Saving...' : 'Rate'}
-                    </Button>
-                  </div>
-                  <details className={styles.reviewOptional}>
-                    <summary>Write an optional review</summary>
-                    <textarea
-                      className={`${styles.commentInput} ${styles.reviewText}`}
-                      aria-label="Optional written review"
-                      placeholder="Share a few thoughts..."
-                      rows={2}
-                      value={reviewDraft}
-                      onChange={(event) => setReviewDraft(event.target.value)}
-                      disabled={reviewBusy}
-                    />
-                  </details>
-                </form>
-              ) : (
-                <div className={styles.commentSignIn}>
-                  <span>Sign in to rate or review this game.</span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      notify('Sign in with your LewdZone username and password to rate or review.', 'info');
-                      navigate('profile');
-                    }}
-                  >
-                    Sign In
-                  </Button>
+                          <div className={styles.avgStarsRow}>
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star key={s} size={15} />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <span className={styles.reviewScoreCount}>
+                        {reviewSummary.totalCount > 0
+                          ? `${reviewSummary.totalCount.toLocaleString()} ratings`
+                          : 'No ratings yet'}
+                      </span>
+                    </>
+                  ) : !reviewError ? (
+                    <span className={styles.reviewScoreCount}>Loading rating details...</span>
+                  ) : null}
                 </div>
-              )}
+
+                <div className={styles.reviewInteract}>
+                  {authState.isAuthenticated ? (
+                    <form className={styles.reviewForm} onSubmit={submitReview}>
+                      <div className={styles.ratingHeader}>
+                        <span className={styles.ratingLabel}>Your rating</span>
+                        {reviewSummary?.userRating ? (
+                          <span className={styles.userRatingPill}>
+                            Saved: {reviewSummary.userRating}/5
+                          </span>
+                        ) : null}
+                      </div>
+                      <div
+                        className={styles.ratingStars}
+                        role="radiogroup"
+                        aria-label="Your rating"
+                        onMouseLeave={() => setHoverScore(0)}
+                      >
+                        {[1, 2, 3, 4, 5].map((score) => (
+                          <button
+                            key={score}
+                            type="button"
+                            role="radio"
+                            aria-checked={ratingScore === score}
+                            aria-label={`${score} star${score === 1 ? '' : 's'} — ${RATING_LABELS[score]}`}
+                            className={`${styles.ratingStar} ${
+                              (hoverScore || ratingScore) >= score ? styles.ratingStarActive : ''
+                            }`}
+                            onMouseEnter={() => setHoverScore(score)}
+                            onFocus={() => setHoverScore(score)}
+                            onBlur={() => setHoverScore(0)}
+                            onClick={() => setRatingScore(score)}
+                            disabled={reviewBusy}
+                          >
+                            <Star size={24} />
+                          </button>
+                        ))}
+                        <span className={styles.ratingHint}>
+                          {(hoverScore || ratingScore) > 0
+                            ? `${hoverScore || ratingScore}/5 · ${RATING_LABELS[hoverScore || ratingScore]}`
+                            : 'Select a star to rate'}
+                        </span>
+                      </div>
+                      <details className={styles.reviewOptional}>
+                        <summary>
+                          <PenLine size={13} /> Write an optional review
+                        </summary>
+                        <textarea
+                          className={`${styles.commentInput} ${styles.reviewText}`}
+                          aria-label="Optional written review"
+                          placeholder="What did you like or dislike? Written reviews need 200+ characters and staff approval on LewdZone."
+                          rows={4}
+                          maxLength={REVIEW_MAX_LENGTH}
+                          value={reviewDraft}
+                          onChange={(event) => setReviewDraft(event.target.value)}
+                          disabled={reviewBusy}
+                        />
+                        <div className={styles.reviewMeta}>
+                          <span>
+                            {reviewDraft.trim().length > 0 && reviewDraft.trim().length < 200
+                              ? `${200 - reviewDraft.trim().length} more characters recommended for approval`
+                              : 'Reviews are public on LewdZone'}
+                          </span>
+                          <span>
+                            {reviewDraft.length}/{REVIEW_MAX_LENGTH}
+                          </span>
+                        </div>
+                      </details>
+                      <div className={styles.reviewActions}>
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          size="sm"
+                          disabled={reviewBusy || ratingScore < 1}
+                        >
+                          {reviewBusy
+                            ? 'Saving…'
+                            : reviewSummary?.userRating
+                              ? 'Update Rating'
+                              : 'Submit Rating'}
+                        </Button>
+                        {reviewDraft.trim() && (
+                          <span className={styles.reviewActionsNote}>Includes your written review</span>
+                        )}
+                      </div>
+                    </form>
+                  ) : (
+                    <div className={styles.commentSignIn}>
+                      <span>Sign in to rate or review this game.</span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          notify('Sign in with your LewdZone username and password to rate or review.', 'info');
+                          navigate('profile');
+                        }}
+                      >
+                        Sign In
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </section>
           )}
 

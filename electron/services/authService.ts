@@ -29,6 +29,11 @@ import { getStandardAppDirs } from './store';
 
 export const LZ_PARTITION = 'persist:lz';
 
+// Auth.js uses the `__Secure-` prefix on HTTPS. The matching non-prefixed name
+// is cleared too so stale imports from older builds cannot shadow the new one.
+const AUTH_SESSION_COOKIE = '__Secure-authjs.session-token';
+const AUTH_SESSION_COOKIE_PREFIX = 'authjs.session-token';
+
 interface AuthVaultHint {
   userId?: string;
   lastUsername?: string;
@@ -279,6 +284,66 @@ export async function loginWithCredentials(
     emitState();
   }
   await saveAccountHint({ userId: nextState.user?.id, lastUsername: username });
+  return getAuthState();
+}
+
+/**
+ * Normalizes pasted session-token input. Accepts the raw cookie value, a
+ * `name=value` pair, or a full Cookie header. The value is never logged.
+ */
+function normalizeSessionTokenInput(raw: string): string {
+  let value = raw.trim();
+  if (!value || value.startsWith('{')) return '';
+  const cookieMatch = value.match(/(?:__Secure-)?authjs\.session-token=([^;]+)/i);
+  if (cookieMatch) value = cookieMatch[1];
+  return value.trim().replace(/^["']|["']$/g, '');
+}
+
+/**
+ * Optional sign-in method: the user copies their Auth.js session cookie from a
+ * browser where they are already logged in. The token lives only in the
+ * encrypted `persist:lz` cookie partition; it is never written to logs or to
+ * the renderer beyond the derived auth state.
+ */
+export async function importSessionToken(rawToken: string): Promise<LewdZoneAuthState> {
+  const token = normalizeSessionTokenInput(rawToken);
+  if (!token) {
+    throw new Error(
+      'Paste the value of the __Secure-authjs.session-token cookie. The JSON from /api/auth/session only contains your account ID, which cannot sign you in.'
+    );
+  }
+  if (token.length < 16 || token.length > 8192 || /\s/.test(token)) {
+    throw new Error(
+      'That does not look like a LewdZone session token. Copy the cookie value exactly, with no spaces.'
+    );
+  }
+
+  const sess = getAuthSession();
+  await sess.cookies.remove(`${LEWDZONE_BASE_URL}/`, AUTH_SESSION_COOKIE_PREFIX).catch(() => undefined);
+  await sess.cookies.set({
+    url: `${LEWDZONE_BASE_URL}/`,
+    name: AUTH_SESSION_COOKIE,
+    value: token,
+    path: '/',
+    secure: true,
+    httpOnly: true,
+    sameSite: 'lax',
+  });
+
+  // Reset cached state first: a failed network refresh returns the previous
+  // snapshot, which must never be mistaken for a successful verification.
+  cachedState = { isAuthenticated: false, user: null };
+  const nextState = await refreshAuthState();
+  if (!nextState.isAuthenticated) {
+    await sess.cookies.remove(`${LEWDZONE_BASE_URL}/`, AUTH_SESSION_COOKIE).catch(() => undefined);
+    cachedState = { isAuthenticated: false, user: null };
+    emitState();
+    throw new Error(
+      'That session token was not accepted. It may be expired or incomplete — sign in at lewdzone.com and copy a fresh cookie value.'
+    );
+  }
+
+  await saveAccountHint({ userId: nextState.user?.id });
   return getAuthState();
 }
 

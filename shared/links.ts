@@ -1,4 +1,5 @@
 export const LEWDZONE_WEBSITE_URL = 'https://lewdzone.com/';
+export const LEWDZONE_SESSION_URL = 'https://lewdzone.com/api/auth/session';
 export const LEWDZONE_DISCORD_URL = 'https://discord.com/invite/yWuYPHM';
 export const LAUNCHER_REPO_URL = 'https://github.com/HELIX-Origin-Dev/lewdzone-launcher';
 export const LAUNCHER_ISSUES_URL =

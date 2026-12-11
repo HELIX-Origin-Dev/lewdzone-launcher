@@ -43,6 +43,12 @@ const api: LZLauncherAPI = {
       ipcRenderer.invoke('store:getVersionNotes', slug, versionId),
     getGameStats: (slug: string) => ipcRenderer.invoke('store:getGameStats', slug),
     getGameComments: (gameId: number) => ipcRenderer.invoke('store:getGameComments', gameId),
+    getDevelopers: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getDevelopers', forceRefresh),
+    getBlogPosts: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getBlogPosts', forceRefresh),
+    getAzGames: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getAzGames', forceRefresh),
+    getLeaderboard: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getLeaderboard', forceRefresh),
+    getCommunityLists: (forceRefresh?: boolean) =>
+      ipcRenderer.invoke('store:getCommunityLists', forceRefresh),
     clearCache: () => ipcRenderer.invoke('store:clearCache'),
   },
   auth: {
@@ -50,6 +56,8 @@ const api: LZLauncherAPI = {
     refresh: () => ipcRenderer.invoke('auth:refresh'),
     loginWithCredentials: (usernameOrEmail: string, password: string) =>
       ipcRenderer.invoke('auth:loginWithCredentials', usernameOrEmail, password),
+    importSessionToken: (sessionToken: string) =>
+      ipcRenderer.invoke('auth:importSessionToken', sessionToken),
     logout: () => ipcRenderer.invoke('auth:logout'),
     getGameStates: (gameIds: number[]) => ipcRenderer.invoke('auth:getGameStates', gameIds),
     toggleFavorite: (gameId: number) => ipcRenderer.invoke('auth:toggleFavorite', gameId),

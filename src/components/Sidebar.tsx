@@ -1,42 +1,35 @@
 import React from 'react';
 import {
-  Compass,
   Download,
-  Flame,
   Gamepad2,
   Grid2x2,
   Inbox,
+  LayoutDashboard,
   LogIn,
   Settings,
-  Sparkles,
-  Star,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { useLauncher } from '@/context/LauncherContext';
 import { DiscordButton } from '@/components/ui/DiscordButton';
-import { formatSpeed } from '@shared/format';
 import styles from './Sidebar.module.scss';
 
 export const Sidebar: React.FC = () => {
-  const { view, navigate, library, downloads, activeDownloadsCount, catalogQuery, authState } = useLauncher();
-
-  const activeTask = downloads.find(
-    (d) => d.stage !== 'completed' && d.stage !== 'failed' && d.stage !== 'cancelled'
-  );
+  const { view, navigate, library, activeDownloadsCount, authState } = useLauncher();
 
   const updatesCount = library.filter((g) => g.hasUpdate).length;
 
   return (
     <aside className={styles.sidebar}>
       <div className={styles.section}>
-        <div className={styles.sectionLabel}>Storefront</div>
+        <div className={styles.sectionLabel}>Home</div>
         <button
-          className={`${styles.navItem} ${view === 'discover' ? styles.active : ''}`}
-          onClick={() => navigate('discover')}
+          className={`${styles.navItem} ${view === 'dashboard' ? styles.active : ''}`}
+          onClick={() => navigate('dashboard')}
         >
           <span className={styles.navItemLeft}>
-            <Compass size={16} />
-            <span>Discover</span>
+            <LayoutDashboard size={16} />
+            <span>Dashboard</span>
           </span>
         </button>
 
@@ -49,46 +42,13 @@ export const Sidebar: React.FC = () => {
             <span>Browse Catalog</span>
           </span>
         </button>
-
         <button
-          className={styles.navItem}
-          onClick={() =>
-            navigate('catalog', {
-              catalogQuery: { ...catalogQuery, sort: 'Popularity', page: 1 },
-            })
-          }
+          className={`${styles.navItem} ${view === 'community' ? styles.active : ''}`}
+          onClick={() => navigate('community')}
         >
           <span className={styles.navItemLeft}>
-            <Flame size={16} />
-            <span>Top Popular</span>
-          </span>
-        </button>
-
-        <button
-          className={styles.navItem}
-          onClick={() =>
-            navigate('catalog', {
-              catalogQuery: { ...catalogQuery, sort: 'Rating', state: 'Finished', page: 1 },
-            })
-          }
-        >
-          <span className={styles.navItemLeft}>
-            <Star size={16} />
-            <span>Top Finished</span>
-          </span>
-        </button>
-
-        <button
-          className={styles.navItem}
-          onClick={() =>
-            navigate('catalog', {
-              catalogQuery: { ...catalogQuery, sort: 'New to Old', page: 1 },
-            })
-          }
-        >
-          <span className={styles.navItemLeft}>
-            <Sparkles size={16} />
-            <span>New Releases</span>
+            <Users size={16} />
+            <span>Community</span>
           </span>
         </button>
       </div>
@@ -125,24 +85,6 @@ export const Sidebar: React.FC = () => {
       </div>
 
       <div className={styles.spacer} />
-
-      {activeTask && (
-        <button className={styles.miniDownload} onClick={() => navigate('downloads')}>
-          <div className={styles.miniHead}>
-            <span>{activeTask.stage === 'extracting' ? 'EXTRACTING' : 'DOWNLOADING'}</span>
-            <span>{activeTask.progress}%</span>
-          </div>
-          <div className={styles.miniTitle}>{activeTask.gameTitle}</div>
-          <div className={styles.miniBar}>
-            <div className={styles.miniFill} style={{ width: `${activeTask.progress}%` }} />
-          </div>
-          <div className={styles.miniMeta}>
-            {activeTask.speedBytesPerSec > 0
-              ? `${activeTask.host} · ${formatSpeed(activeTask.speedBytesPerSec)}`
-              : activeTask.stageMessage}
-          </div>
-        </button>
-      )}
 
       <div className={styles.section}>
         <div className={styles.communityWrap}>

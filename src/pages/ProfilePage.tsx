@@ -4,6 +4,7 @@ import {
   CheckCheck,
   Clock,
   ExternalLink,
+  Heart,
   Library,
   List,
   LogOut,
@@ -13,12 +14,13 @@ import {
 import type { GameSummary, LewdZoneNotification, ProfileListItem } from '@shared/types';
 import { useLauncher } from '@/context/LauncherContext';
 import { GameCard } from '@/components/GameCard';
+import { SessionTokenSignIn } from '@/components/SessionTokenSignIn';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import styles from './ProfilePage.module.scss';
 
-type ProfileTab = 'library' | 'history' | 'lists' | 'notifications';
+type ProfileTab = 'favorites' | 'library' | 'history' | 'lists' | 'notifications';
 
 export const ProfilePage: React.FC = () => {
   const {
@@ -29,7 +31,7 @@ export const ProfilePage: React.FC = () => {
     notify,
   } = useLauncher();
 
-  const [tab, setTab] = useState<ProfileTab>('library');
+  const [tab, setTab] = useState<ProfileTab>('favorites');
   const [games, setGames] = useState<GameSummary[]>([]);
   const [profileLists, setProfileLists] = useState<ProfileListItem[]>([]);
   const [notifications, setNotifications] = useState<LewdZoneNotification[]>([]);
@@ -74,8 +76,9 @@ export const ProfilePage: React.FC = () => {
           <h2>LewdZone Profile &amp; Cloud Sync</h2>
           <p>
             Sign in with your LewdZone account to unlock all community download mirrors (Pixeldrain,
-            Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), view your Remote Library, Play
-            History, Lists, and LewdZone notifications. Favorites are combined in My Library.
+            Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), view your Favorites, Remote Library, Play
+            History, Lists, and LewdZone notifications. These account sections live here on your
+            Profile, while My Library is reserved for games installed on this device.
           </p>
 
           <form
@@ -118,6 +121,7 @@ export const ProfilePage: React.FC = () => {
             </Button>
           </form>
 
+          <SessionTokenSignIn />
         </div>
       </div>
     );
@@ -172,6 +176,12 @@ export const ProfilePage: React.FC = () => {
       </section>
 
       <div className={styles.tabs}>
+        <button
+          className={`${styles.tabBtn} ${tab === 'favorites' ? styles.tabActive : ''}`}
+          onClick={() => setTab('favorites')}
+        >
+          <Heart size={14} /> Favorites
+        </button>
         <button
           className={`${styles.tabBtn} ${tab === 'library' ? styles.tabActive : ''}`}
           onClick={() => setTab('library')}
@@ -291,9 +301,13 @@ export const ProfilePage: React.FC = () => {
         )
       ) : games.length === 0 ? (
         <EmptyState
-          icon={tab === 'library' ? <Library size={22} /> : <Clock size={22} />}
+          icon={tab === 'favorites' ? <Heart size={22} /> : tab === 'library' ? <Library size={22} /> : <Clock size={22} />}
           title={`No items in ${tab}`}
-          description="Games you track on LewdZone will appear here."
+          description={
+            tab === 'favorites'
+              ? 'Favorite games on LewdZone and they will sync here.'
+              : 'Games you track on LewdZone will appear here.'
+          }
         />
       ) : (
         <div className={styles.grid}>

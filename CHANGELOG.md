@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+### Added
+- **Dashboard** command center with library/update/download/favorite stats, quick actions, Continue Playing, community shortcuts, and live storefront rails.
+- **Community** view with Developers, Member Lists, Blog & News, A–Z Index (900+ titles with instant filtering and in-app game navigation), and Leaderboard tabs (ranked members plus the points rules table), backed by new parsers and cached `store:get*` IPC handlers.
+- **Optional browser session-token sign-in** (`__Secure-authjs.session-token` import) alongside username/password, with an "Open session.json" helper, masked paste field, and live verification before the token is accepted.
+- **Update Center**: per-game Update Now through the save-preserving Smart Install path, `datetime-local` scheduling persisted in settings, and due notifications that never install automatically or touch running games.
+- **Per-user LewdZone profiles**: credentials sign-in, Favorites, Remote Library, Play History, Lists, and Notifications with Mark All Read; community comments, ratings/written reviews, broken-link reports, and game-request browsing/voting.
+- **Shared game-card logic**: `shared/gameSummary.ts` normalization and a shared `GameCover` artwork block used by catalog, Dashboard, Profile, and My Library cards.
+- **Persistent encrypted storefront cache** with TTL memory hydration, debounced atomic writes, a 200-entry cap, and auth-scoped cache keys.
+- Downloads summary cards and All/Active/Paused/Finished filters, `autoCheckUpdatesOnLaunch` setting, single-instance lock with focus/restore on second launch, and a themed Game Detail historical version selector.
+
+### Changed
+- In-app branding is **LEWDZONE / LewdZone Launcher** while the external product identity remains **LZ Launcher**.
+- Account sections (Favorites, Remote Library, History, Lists, Notifications) now live exclusively in **Profile**; **My Library** lists installed titles with collection filters only and no longer duplicates Favorites as a filter or renders uninstalled remote cards.
+- **Rate & Review** panel redesigned with an average-score card (fractional star fill, rating count), hover/keyboard-preview rating stars with labels, saved-rating pill, and a review editor with approval guidance and character counter.
+- Dashboard community links and update stats deep-link into the in-app Community tabs and Update Center instead of opening external pages.
+
+### Fixed
+- Image-only profile/favorite cards no longer display raw URL slugs as titles; parser label fallbacks and slug humanization keep titles readable, and missing artwork now renders a proper fallback tile.
+- Sparse profile cards backfill engine, version, and platform details from the installed library entry.
+- `transferResolver` posts through the authenticated LewdZone session so community-mirror downloads work for signed-in users, and repeat launches no longer open an unauthenticated duplicate window.
+- Launch-time update checks now wait for the library to hydrate instead of completing before any games are known.
+
+### Security
+- The persistent storefront cache is encrypted at rest with Electron `safeStorage` (DPAPI / Keychain / libsecret), refuses to persist when real encryption is unavailable (including Linux `basic_text`), discards legacy plaintext payloads, and uses separate `auth`/`guest` cache scopes with a generation guard against resurrecting cleared data.
+- Imported session tokens live only in the encrypted `persist:lz` cookie partition, are never logged or written to plaintext config, and are cleared on sign-out.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

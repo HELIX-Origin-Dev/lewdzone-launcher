@@ -60,6 +60,25 @@ Customize the interface live with zero reload in **Settings → Appearance**:
 
 ---
 
+## LewdZone Account Sign-In
+
+Signing in is optional and unlocks community mirrors plus favorite/profile sync. Two methods are available on **Profile** and in **Settings → LewdZone Account & Profile**:
+
+1. **Username/email + password**: sent directly to LewdZone's own Auth.js credentials endpoint. The launcher never writes your password to disk.
+2. **Browser session token** (optional, if you prefer not to type your password into the app):
+   - Sign in to `lewdzone.com` in your normal browser.
+   - Click **Open session.json** in the launcher to open `https://lewdzone.com/api/auth/session` and confirm you are logged in.
+   - In that browser's DevTools → **Application** (Chrome/Edge) or **Storage** (Firefox) → **Cookies** → `https://lewdzone.com`, copy the **value** of `__Secure-authjs.session-token`.
+   - Paste it into the session-token field and choose **Save Session**. The launcher verifies it against `/api/auth/session` before accepting it and rejects expired or incomplete tokens.
+
+Session-token security notes:
+
+- The token is stored only in the launcher's encrypted `persist:lz` cookie partition (OS-backed encryption), never in plaintext config files, logs, or toast messages.
+- The `id` field inside the session JSON is your **account ID**, not a credential. Pasting it cannot sign you in, which is why the cookie value is required.
+- Signing out of the launcher clears the imported session cookie along with the rest of the LewdZone session.
+
+---
+
 ## Download & Archive Safety Guarantees
 
 - **High-Risk Artifact Screening**: Blocks unexpected standalone `.msi`, `.scr`, `.vbs`, `.bat`, `.ps1`, `.iso`, and `.lnk` payloads and flags suspiciously tiny `.exe` decoys when a large game archive is expected.

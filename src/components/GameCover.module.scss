@@ -1,0 +1,45 @@
+@use '../styles/tokens' as *;
+@use '../styles/mixins' as *;
+
+.mediaWrap {
+  position: relative;
+  aspect-ratio: 16 / 9.5;
+  background: #0c0d14;
+  overflow: hidden;
+}
+
+.list {
+  width: 210px;
+  aspect-ratio: auto;
+  min-height: 118px;
+  flex-shrink: 0;
+  align-self: stretch;
+}
+
+.cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 360ms ease, filter 240ms ease;
+
+  .mediaWrap:hover & {
+    transform: scale(1.04);
+  }
+}
+
+.blurred {
+  filter: blur(18px) brightness(0.75);
+
+  .mediaWrap:hover & {
+    filter: blur(12px) brightness(0.85);
+  }
+}
+
+.coverFallback {
+  width: 100%;
+  height: 100%;
+  min-height: 96px;
+  @include flex-center;
+  color: $text-muted;
+  background: linear-gradient(135deg, #131522 0%, #1c1424 100%);
+}

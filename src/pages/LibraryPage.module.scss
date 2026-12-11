@@ -128,12 +128,6 @@
     align-items: center;
   }
 
-  .coverWrap {
-    width: 196px;
-    height: 112px;
-    flex-shrink: 0;
-  }
-
   .body {
     padding: 10px 16px;
   }
@@ -158,30 +152,8 @@
   }
 }
 
-.coverWrap {
-  position: relative;
-  height: 152px;
-  background: #0c0d14;
-  overflow: hidden;
+.coverClickable {
   cursor: pointer;
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-}
-
-.blurred {
-  filter: blur(16px) brightness(0.7);
-}
-
-.coverFallback {
-  width: 100%;
-  height: 100%;
-  @include flex-center;
-  color: $text-muted;
-  background: linear-gradient(135deg, #131522 0%, #1c1424 100%);
 }
 
 .body {

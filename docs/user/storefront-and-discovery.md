@@ -4,6 +4,20 @@ LewdZone Launcher transforms LewdZone's 24,200+ title catalog into a fast, nativ
 
 ---
 
+## Community Discovery Feeds
+
+The **Community** view (sidebar, or the Dashboard community panel) brings LewdZone's public ecosystem into the launcher:
+
+- **Developers**: studio cards with cover strips, game counts, and total plays from `/developers/`.
+- **Member Lists**: curated and auto-updated collections from `/lists/`.
+- **Blog & News**: dated posts with excerpts from `/blog/`.
+- **A–Z Index**: the full `/a-z-games/` catalog (900+ titles) with instant client-side filtering. Clicking a title opens its Game Detail page in-app.
+- **Leaderboard**: ranked members with tier flairs plus the complete "how points are earned" rules table from `/leaderboard/`.
+
+Feeds are cached (10–60 minutes depending on volatility) and can be refreshed manually. Developer, list, blog, and member-profile cards open the matching LewdZone page in your browser; A–Z titles stay inside the app. On Android these feeds currently return empty states and are desktop-only.
+
+---
+
 ## Discover Home
 
 ![Discover Storefront with Featured Spotlight and Popular Shelf (SFW Blur On)](../images/preview-discover-sfw.jpg)
