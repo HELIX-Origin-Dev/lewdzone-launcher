@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+### Added
+- **In-app list display**: clicking a Profile or Community list now opens the list inside the app (title/author/games/views header, Rank / Most viewed / Recently updated sorting, fixed-size paged rows with navigation arrows, and a selected-item preview sidebar with cover, screenshot thumbnails, synopsis, tags, and Download/Details actions into Game Detail), backed by a session-authenticated `store:getListGames` fetch with auth-scoped caching. The source list remains available via "Open on LewdZone".
+- **Offline lists parser check** (`npm run check::lists`): synthetic-fixture assertions for profile/community list parsing and list-page row extraction, with no network access.
+
+### Fixed
+- **Profile Lists parsing**: lists created on LewdZone now display reliably. The parser handles absolute and profile-prefixed list URLs, titles from headings/aria-labels/image alt/plain text (with `View`/`Edit` verb prefixes stripped), split cover/title/edit anchors merged per list, and count formats (`12 games`, `Games: 12`, `1.2k views`, `Automatic`). Edit-only rows yield the list view instead of the editor. Compact-markup text is joined with spaces so sibling-element counts/badges parse correctly.
+- **My Lists / Saved Lists grouping**: Profile lists mirror the site's sections with visibility badges (System/Public) and saved-row author/save counts parsed from meta lines; summary/index cards are excluded.
+- **List-page row data**: fallback game rows now carry developer, state, version, excerpt, rating/votes, views, tags, and updated stamps, and list games are enriched from canonical Game Detail for complete preview data.
+
+### Changed
+- **Profile list covers** respect the SFW Cover Blur setting, and list stats lines no longer render stray leading separators.
+
 ## [0.4.2] - 2026-12-11
 
 ### Fixed
