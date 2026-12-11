@@ -170,6 +170,19 @@ runScript('Assets :: Generate Branding Icons', async () => {
   fs.writeFileSync(path.join(BUILD_ICONS_DIR, 'icon.ico'), icoBuf);
   log.ok(`Wrote build/icons/icon.ico (${(icoBuf.length / 1024).toFixed(1)} KB)`);
 
+  // Sync the branding kit (logo/png sizes + ICOs) from the standardized master
+  const brandPngDir = path.join(BRAND_LOGO_DIR, 'png');
+  fs.mkdirSync(brandPngDir, { recursive: true });
+  for (const s of [16, 24, 32, 48, 64, 128, 180, 192, 256, 512, 1024]) {
+    fs.copyFileSync(
+      path.join(PNG_OUT_DIR, `${s}x${s}.png`),
+      path.join(brandPngDir, `lewdzone-launcher-${s}x${s}.png`)
+    );
+  }
+  fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'lewdzone-launcher.ico'), icoBuf);
+  fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'favicon.ico'), icoBuf);
+  log.ok('Synced .github/branding/logo/png/ sizes and branding ICOs');
+
   // Multi-frame macOS .icns
   const icnsFrames = ICNS_ENTRIES.map(({ type, size }) => ({
     type,
