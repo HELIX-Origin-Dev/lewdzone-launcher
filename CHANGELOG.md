@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- Regenerated all social cards (GitHub, OpenGraph, X/Twitter) and platform banners as **brand-only assets** — no UI screenshots, version numbers, or outdated "account-free" claims — so they stay current as the interface evolves. `npm run assets::social` now emits all three social sizes, and the new `npm run assets::banners` regenerates the five banner sizes with the **LZ Launcher** wordmark.
+- Refreshed the mdBook landing page with 0.4.0 highlights (Dashboard, Community, Profile sections, Update Center) and corrected sign-in documentation to credentials or browser session token.
+
+### Removed
+- Deleted the outdated Discover UI preview screenshots (`docs/images/preview-discover-*.jpg`) and their references in `README.md`, `docs/index.md`, `docs/user/storefront-and-discovery.md`, and `docs/user/privacy-and-security.md`. Social images no longer embed preview screenshots.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

@@ -37,6 +37,7 @@
     "assets::icons": "node scripts/assets/generate-icons.mjs",
     "assets::installer": "node scripts/assets/generate-installer-art.mjs",
     "assets::social": "node scripts/assets/generate-social-preview.mjs",
+    "assets::banners": "node scripts/assets/generate-banners.mjs",
     "clean::dist": "node scripts/clean/dist.mjs",
     "clean::cache": "node scripts/clean/cache.mjs",
     "clean::all": "node scripts/clean/all.mjs"

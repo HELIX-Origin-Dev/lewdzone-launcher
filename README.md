@@ -14,19 +14,12 @@
 
 A clean, modern desktop game storefront, multi-host download manager, and game library launcher powered by [LewdZone.com](https://lewdzone.com/) — with zero accounts required, automated transfer link handling, built-in AdShield protection, automatic archive extraction, and engine-aware launching.
 
-## Preview
-
-![LewdZone Launcher — Discover Storefront (SFW Cover Blur Enabled)](./docs/images/preview-discover-sfw.jpg)
-
-<details>
-<summary><strong>Show unblurred preview (NSFW 18+ game covers)</strong></summary>
-
-![LewdZone Launcher — Discover Storefront (Full Artwork)](./docs/images/preview-discover-full.jpg)
-
-</details>
-
 ## Features
 
+- **Dashboard Command Center**: Library health, available updates, active downloads, and favorites at a glance, with quick actions, Continue Playing, community shortcuts, and live Popular / Recently Updated rails.
+- **Community Discovery**: In-app Developers, Member Lists, Blog & News, a filterable A–Z Index, and the LewdZone Leaderboard with the full points rules table.
+- **LewdZone Profiles & Session Login**: Optional sign-in with username/password **or** an imported browser session token, unlocking community mirrors plus Favorites, Remote Library, History, Lists, and Notifications in the Profile view.
+- **Update Center**: Review available updates, install now through save-preserving Smart Install, or schedule for later — due updates only notify, never install silently, and never touch a running game.
 - **Clean Desktop Storefront**: Browse LewdZone's 24,000+ game catalog with a polished dark storefront UI, Discover spotlights (Popular, Recently Updated, New Releases), full-res screenshot lightbox galleries, ratings, changelogs, and 1-click SFW cover blur.
 - **Full Catalog Filtering**: Search by keyword, Platform (`Windows`, `macOS`, `Linux`, `Android`), Engine (`Ren'Py`, `RPG Maker`, `Unity`, `Unreal Engine`, `HTML`, `Wolf RPG`, `Godot`, `Flash`), Status (`Finished`, `Ongoing`, `Demo`, `Onhold`, `Abandoned`), Sort order, and Include/Exclude Tags.
 - **Automated Transfer Resolution**: Decodes LewdZone `/go/#t=v1...` tokens and resolves destination URLs directly via `POST /go/api.php` — avoiding dodgy pop-under interstitial pages entirely and automatically sanitizing malformed `\r` / MEGA `/aff/...` URL artifacts.

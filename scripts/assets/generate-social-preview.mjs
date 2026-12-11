@@ -4,9 +4,16 @@ import path from 'node:path';
 import { isDirectRun, IS_WIN, log, ROOT_DIR, runScript } from '../_common.mjs';
 
 const ICON_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lewdzone-launcher-master.png');
-const PREVIEW_JPG = path.join(ROOT_DIR, 'docs', 'images', 'preview-discover-sfw.jpg');
 const OUT_PNG = path.join(ROOT_DIR, '.github', 'social-preview.png');
-const BRAND_SOCIAL_PNG = path.join(ROOT_DIR, '.github', 'branding', 'social', 'github-social-preview-1280x640.png');
+const SOCIAL_DIR = path.join(ROOT_DIR, '.github', 'branding', 'social');
+
+// Brand-only social cards. UI screenshots are intentionally NOT used anymore:
+// they go stale every UI iteration. These cards are timeless brand assets.
+const TARGETS = [
+  { file: path.join(SOCIAL_DIR, 'github-social-preview-1280x640.png'), width: 1280, height: 640 },
+  { file: path.join(SOCIAL_DIR, 'og-card-1200x630.png'), width: 1200, height: 630 },
+  { file: path.join(SOCIAL_DIR, 'twitter-card-1200x675.png'), width: 1200, height: 675 },
+];
 
 export function generateSocialPreview() {
   if (!IS_WIN) {
@@ -15,11 +22,13 @@ export function generateSocialPreview() {
   if (!fs.existsSync(ICON_PNG)) {
     throw new Error(`Missing icon at ${ICON_PNG}`);
   }
-  if (!fs.existsSync(PREVIEW_JPG)) {
-    throw new Error(`Missing preview screenshot at ${PREVIEW_JPG}`);
-  }
 
   fs.mkdirSync(path.dirname(OUT_PNG), { recursive: true });
+  fs.mkdirSync(SOCIAL_DIR, { recursive: true });
+
+  const resizeTargets = TARGETS.map(
+    (t) => `@{ File = '${t.file.replace(/'/g, "''")}'; Width = ${t.width}; Height = ${t.height} }`
+  ).join(', ');
 
   const psScript = `
 Add-Type -AssemblyName System.Drawing
@@ -46,7 +55,6 @@ $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
 
 $icon = [System.Drawing.Image]::FromFile('${ICON_PNG.replace(/'/g, "''")}')
-$shot = [System.Drawing.Image]::FromFile('${PREVIEW_JPG.replace(/'/g, "''")}')
 
 try {
   # Deep dark storefront gradient backdrop
@@ -96,7 +104,6 @@ try {
   $topLine.Dispose()
 
   # Left column content (safe margin x=68)
-  # Brand header: emblem + HELIX ORIGIN pill
   $g.DrawImage($icon, 68, 72, 64, 64)
 
   $orgPillPath = New-RoundedRectPath 148 86 154 34 17
@@ -150,45 +157,98 @@ try {
   $footBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(148, 163, 184))
   $g.DrawString('lewdzone-launcher.helix-origin.club', $footFont, $footBrush, 68, 534)
 
-  # Right column: Framed SFW app screenshot card matching exact aspect ratio (zero cropping)
-  $cardW = 656
-  $cardH = [int][Math]::Round($cardW * ([double]$shot.Height / [double]$shot.Width))
-  $cardX = 564
-  $cardY = [int][Math]::Round((500 - $cardH) / 2.0) + 38
+  # Right column: brand feature panel (no UI screenshots by design)
+  $cardX = 592
+  $cardY = 148
+  $cardW = 620
+  $cardH = 344
 
-  # Shadow layers
   for ($s = 3; $s -ge 1; $s--) {
-    $sp = New-RoundedRectPath ($cardX - $s * 3) ($cardY + $s * 6) ($cardW + $s * 6) ($cardH + $s * 4) 18
+    $sp = New-RoundedRectPath ($cardX - $s * 3) ($cardY + $s * 6) ($cardW + $s * 6) ($cardH + $s * 4) 20
     $sb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb((26 * (4 - $s)), 0, 0, 0))
     $g.FillPath($sb, $sp)
     $sb.Dispose(); $sp.Dispose()
   }
 
-  # Clip screenshot inside rounded frame (full uncropped fit)
-  $cardClip = New-RoundedRectPath $cardX $cardY $cardW $cardH 16
-  $state = $g.Save()
-  $g.SetClip($cardClip)
-  $g.DrawImage($shot, $cardX, $cardY, $cardW, $cardH)
-  $g.Restore($state)
+  $cardPath = New-RoundedRectPath $cardX $cardY $cardW $cardH 20
+  $cardFill = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(235, 17, 20, 32))
+  $cardPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(100, 244, 63, 94), 1.6)
+  $g.FillPath($cardFill, $cardPath)
+  $g.DrawPath($cardPen, $cardPath)
+  $cardFill.Dispose(); $cardPen.Dispose(); $cardPath.Dispose()
 
-  # Glass border around screenshot frame
-  $framePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(140, 244, 63, 94), 2.0)
-  $g.DrawPath($framePen, $cardClip)
-  $framePen.Dispose(); $cardClip.Dispose()
+  $panelHeadFont = New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold)
+  $g.DrawString('ONE LAUNCHER, EVERYTHING LEWDZONE', $panelHeadFont, $roseBrush, ($cardX + 28), ($cardY + 24))
 
-  # Feature strip under the screenshot card
+  $chipTitleFont = New-Object System.Drawing.Font('Segoe UI', 15, [System.Drawing.FontStyle]::Bold)
+  $chipSubFont = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Regular)
+  $chipBg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(12, 255, 255, 255))
+  $chipPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(45, 148, 163, 184), 1.0)
+  $chipDot = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(244, 63, 94))
+  $chipSubBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(148, 163, 184))
+
+  $features = @(
+    @{ Title = 'Dashboard'; Sub = 'Stats & quick actions' },
+    @{ Title = 'Community'; Sub = 'Developers, lists & blog' },
+    @{ Title = 'Profiles'; Sub = 'Favorites & sync' },
+    @{ Title = 'Downloads'; Sub = 'Two-tier multi-host' },
+    @{ Title = 'Library'; Sub = 'Saves & collections' },
+    @{ Title = 'AdShield'; Sub = 'Ad & popup blocking' }
+  )
+
+  $chipW = 276
+  $chipH = 76
+  for ($i = 0; $i -lt $features.Count; $i++) {
+    $col = $i % 2
+    $row = [Math]::Floor($i / 2)
+    $cx = $cardX + 28 + ($col * ($chipW + 16))
+    $cy = $cardY + 62 + ($row * ($chipH + 14))
+
+    $chipPath = New-RoundedRectPath $cx $cy $chipW $chipH 12
+    $g.FillPath($chipBg, $chipPath)
+    $g.DrawPath($chipPen, $chipPath)
+    $chipPath.Dispose()
+
+    $g.FillEllipse($chipDot, ($cx + 18), ($cy + 22), 10, 10)
+    $g.DrawString($features[$i].Title, $chipTitleFont, $whiteBrush, ($cx + 40), ($cy + 10))
+    $g.DrawString($features[$i].Sub, $chipSubFont, $chipSubBrush, ($cx + 40), ($cy + 42))
+  }
+  $chipBg.Dispose(); $chipPen.Dispose(); $chipDot.Dispose(); $chipSubBrush.Dispose()
+
+  # Feature strip under the panel
   $featFont = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
   $greenBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(134, 239, 172))
-  $g.DrawString('AdShield Active   •   Auto /go/ Resolver   •   Save Backups   •   Open Source', $featFont, $greenBrush, (New-Object System.Drawing.RectangleF($cardX, ($cardY + $cardH + 26), $cardW, 30)), $sfCenter)
+  $g.DrawString('Open Source   •   Save Backups   •   Session Login   •   Update Center', $featFont, $greenBrush, (New-Object System.Drawing.RectangleF($cardX, ($cardY + $cardH + 26), $cardW, 30)), $sfCenter)
 
   $bmp.Save('${OUT_PNG.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
 
+  # Resized social variants, fit to width and centered on the brand backdrop
+  $targets = @(${resizeTargets})
+  foreach ($t in $targets) {
+    $tw = [int]$t.Width
+    $th = [int]$t.Height
+    $out = New-Object System.Drawing.Bitmap($tw, $th, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $og = [System.Drawing.Graphics]::FromImage($out)
+    try {
+      $og.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+      $og.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+      $og.Clear([System.Drawing.Color]::FromArgb(12, 12, 21))
+      $drawH = [int][Math]::Round($H * ($tw / [double]$W))
+      $offsetY = [int][Math]::Round(($th - $drawH) / 2.0)
+      $og.DrawImage($bmp, 0, $offsetY, $tw, $drawH)
+      $out.Save($t.File, [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+      $og.Dispose()
+      $out.Dispose()
+    }
+  }
+
   $orgFont.Dispose(); $titleFont.Dispose(); $subFont.Dispose(); $pillFont.Dispose(); $footFont.Dispose(); $featFont.Dispose()
+  $panelHeadFont.Dispose(); $chipTitleFont.Dispose(); $chipSubFont.Dispose()
   $roseBrush.Dispose(); $whiteBrush.Dispose(); $accentBrush.Dispose(); $mutedBrush.Dispose()
   $pillBg.Dispose(); $pillBorder.Dispose(); $pillText.Dispose(); $footBrush.Dispose(); $greenBrush.Dispose(); $sfCenter.Dispose()
 } finally {
   $icon.Dispose()
-  $shot.Dispose()
   $g.Dispose()
   $bmp.Dispose()
 }
@@ -198,12 +258,12 @@ try {
     stdio: 'inherit',
   });
 
-  fs.mkdirSync(path.dirname(BRAND_SOCIAL_PNG), { recursive: true });
-  fs.copyFileSync(OUT_PNG, BRAND_SOCIAL_PNG);
-
   log.ok(`Generated .github/social-preview.png (1280x640, ${fs.statSync(OUT_PNG).size} bytes)`);
+  for (const t of TARGETS) {
+    log.ok(`Generated ${path.relative(ROOT_DIR, t.file)} (${t.width}x${t.height})`);
+  }
 }
 
 if (isDirectRun(import.meta.url)) {
-  runScript('Assets :: Generate GitHub Social Preview (1280x640)', generateSocialPreview);
+  runScript('Assets :: Generate Brand-Only Social Cards (no UI screenshots)', generateSocialPreview);
 }
