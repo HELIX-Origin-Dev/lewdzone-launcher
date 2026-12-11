@@ -1,8 +1,8 @@
-# LewdZone Launcher — Brand Kit
+# LZ Launcher — Brand Kit
 
-Official branding assets for **LewdZone Launcher** by **HELIX Origin**.
+Official branding assets for **LZ Launcher** (in-app **LEWDZONE**) by **HELIX Origin**.
 
-![LewdZone Launcher Banner](banners/readme-banner-1280x320.png)
+![LZ Launcher Banner](banners/readme-banner-1280x320.png)
 
 ## Color Palette
 
@@ -29,6 +29,8 @@ Official branding assets for **LewdZone Launcher** by **HELIX Origin**.
 
 ### 2. Platform Banners (`banners/`)
 
+Banners are **brand-only** (LZ mark, `LZ Launcher` wordmark, and a timeless tagline) with no UI screenshots, no version numbers, and no account-related claims. Regenerate all five sizes with `npm run assets::banners` (Windows, .NET System.Drawing).
+
 | File | Dimensions | Aspect | Platform |
 | --- | --- | --- | --- |
 | `banners/readme-banner-1280x320.png` | `1280 x 320` | `4:1` | GitHub README hero header |
@@ -38,6 +40,8 @@ Official branding assets for **LewdZone Launcher** by **HELIX Origin**.
 | `banners/youtube-banner-2560x1440.png` | `2560 x 1440` | `16:9` | YouTube channel / showcase art |
 
 ### 3. Social Previews & Avatars (`social/`)
+
+Social cards are **brand-only**: logo, product name, platform pills, and a feature panel. They deliberately contain **no UI screenshots or version numbers**, so they never go stale as the interface evolves. Regenerate all three card sizes with `npm run assets::social` (Windows, .NET System.Drawing).
 
 | File | Dimensions | Aspect | Platform |
 | --- | --- | --- | --- |

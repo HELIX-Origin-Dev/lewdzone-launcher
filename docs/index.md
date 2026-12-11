@@ -1,22 +1,19 @@
 # LZ Launcher Documentation
 
-**LZ Launcher** (formerly *LewdZone Launcher*) is an open-source, cross-platform game storefront, multi-host download manager, and game library launcher built for [LewdZone.com](https://lewdzone.com/). It replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop and Android interface — with optional LewdZone profile sign-in (Credentials & Google) to unlock community mirrors and sync favorites.
+**LZ Launcher** (formerly *LewdZone Launcher*) is an open-source, cross-platform game storefront, multi-host download manager, and game library launcher built for [LewdZone.com](https://lewdzone.com/). It replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop and Android interface — with optional LewdZone profile sign-in (username/password or an imported browser session token) to unlock community mirrors and sync favorites.
 
 > **Live Documentation**: [https://lewdzone-launcher.helix-origin.club/](https://lewdzone-launcher.helix-origin.club/)  
 > **Source Repository**: [HELIX-Origin-Dev/lewdzone-launcher](https://github.com/HELIX-Origin-Dev/lewdzone-launcher)
 
 ---
 
-## Interface Preview
+## Highlights
 
-![LewdZone Launcher — Discover Storefront (SFW Cover Blur Enabled)](./images/preview-discover-sfw.jpg)
-
-<details>
-<summary><strong>Show unblurred preview (NSFW 18+ game covers)</strong></summary>
-
-![LewdZone Launcher — Discover Storefront (Full Artwork)](./images/preview-discover-full.jpg)
-
-</details>
+- **Dashboard**: library health, updates, downloads, and favorites at a glance, with quick actions, Continue Playing, and live storefront rails.
+- **Community**: Developers, Member Lists, Blog & News, a filterable A–Z Index, and the Leaderboard with points rules.
+- **Profile-owned account sections**: Favorites, Remote Library, History, Lists, and Notifications; My Library focuses on installed titles and collections.
+- **Update Center**: save-preserving Update Now plus user-scheduled, notify-only updates.
+- **Polished Game Detail**: themed historical version selector, version notes, stats, compact comments, and a redesigned Rate & Review panel.
 
 ---
 
@@ -55,10 +52,10 @@ flowchart LR
 ### User Guide (`docs/user/`)
 
 - **[Getting Started & Installation](./user/getting-started.md)** — Installing on Windows, macOS, Linux, and Android; OS data directories.
-- **[Storefront & Discovery](./user/storefront-and-discovery.md)** — Browsing 24,200+ titles, filters, include/exclude tags, screenshots, and Walkthroughs & Extras.
+- **[Storefront & Discovery](./user/storefront-and-discovery.md)** — Browsing 24,200+ titles, filters, include/exclude tags, screenshots, Walkthroughs & Extras, and the in-app Community discovery feeds.
 - **[Downloads, Mirrors & Cloud Hosts](./user/downloads-and-mirrors.md)** — Smart Install failover, Tier 1 vs Tier 2 hosts, split archives, pause/resume, bandwidth limits, and Credentials Vault.
-- **[Game Library, Saves & Mods](./user/library-and-saves.md)** — Custom collections, playtime tracking, save backup/restore, in-place updates, and 1-click mod/walkthrough placement.
-- **[Privacy, AdShield & Customization](./user/privacy-and-security.md)** — Built-in AdShield, SFW Cover Blur, Launch PIN Lock, Boss Key, System Tray, and live accent themes.
+- **[Game Library, Saves & Mods](./user/library-and-saves.md)** — Custom collections, playtime tracking, save backup/restore, in-place updates, the Update Center with scheduled installs, and 1-click mod/walkthrough placement.
+- **[Privacy, AdShield & Customization](./user/privacy-and-security.md)** — Built-in AdShield, SFW Cover Blur, Launch PIN Lock, Boss Key, System Tray, live accent themes, and account sign-in options (credentials or browser session token).
 - **[Android Companion App](./user/android-companion.md)** — Native Android installation, Scoped Storage behavior, Safe Download View, and launching APKs.
 - **[Troubleshooting & FAQ](./user/troubleshooting.md)** — Solutions for mirror limits, Turnstile prompts, RPG Maker RTP, and launch issues.
 
