@@ -6,7 +6,6 @@ import {
   Clock,
   ExternalLink,
   Heart,
-  Library,
   List,
   LogOut,
   RefreshCw,
@@ -24,7 +23,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import styles from './ProfilePage.module.scss';
 
-type ProfileTab = 'favorites' | 'library' | 'history' | 'lists' | 'notifications';
+type ProfileTab = 'favorites' | 'history' | 'lists' | 'notifications';
 
 /**
  * Profile collection markup is sparse (often only cover + title), which made
@@ -133,7 +132,7 @@ export const ProfilePage: React.FC = () => {
           <h2>LewdZone Profile &amp; Cloud Sync</h2>
           <p>
             Sign in with your LewdZone account to unlock all community download mirrors (Pixeldrain,
-            Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), view your Favorites, Remote Library, Play
+            Gofile, MEGA, Buzzheavier, AkiraBox, DataNodes), view your Favorites, Play
             History, Lists, and LewdZone notifications. These account sections live here on your
             Profile, while My Library is reserved for games installed on this device.
           </p>
@@ -260,15 +259,6 @@ export const ProfilePage: React.FC = () => {
           }}
         >
           <Heart size={14} /> Favorites
-        </button>
-        <button
-          className={`${styles.tabBtn} ${tab === 'library' ? styles.tabActive : ''}`}
-          onClick={() => {
-            setTab('library');
-            setSelectedList(null);
-          }}
-        >
-          <Library size={14} /> Remote Library
         </button>
         <button
           className={`${styles.tabBtn} ${tab === 'history' ? styles.tabActive : ''}`}
@@ -427,7 +417,7 @@ export const ProfilePage: React.FC = () => {
         )
       ) : games.length === 0 ? (
         <EmptyState
-          icon={tab === 'favorites' ? <Heart size={22} /> : tab === 'library' ? <Library size={22} /> : <Clock size={22} />}
+          icon={tab === 'favorites' ? <Heart size={22} /> : <Clock size={22} />}
           title={`No items in ${tab}`}
           description={
             tab === 'favorites'

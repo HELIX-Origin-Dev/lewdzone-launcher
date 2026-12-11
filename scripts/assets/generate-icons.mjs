@@ -10,7 +10,6 @@ const BUILD_ICONS_DIR = path.join(ROOT_DIR, 'build', 'icons');
 const PNG_OUT_DIR = path.join(BUILD_ICONS_DIR, 'png');
 const PUBLIC_ICONS_DIR = path.join(ROOT_DIR, 'public', 'icons');
 const DOCS_THEME_DIR = path.join(ROOT_DIR, 'theme');
-const ANDROID_RES_DIR = path.join(ROOT_DIR, 'android', 'app', 'src', 'main', 'res');
 
 const ALL_SIZES = [16, 24, 32, 48, 64, 72, 96, 128, 144, 180, 192, 256, 384, 512, 1024];
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
@@ -27,14 +26,6 @@ const ICNS_ENTRIES = [
   { type: 'ic14', size: 512 },
   { type: 'ic09', size: 512 },
   { type: 'ic10', size: 1024 },
-];
-
-const ANDROID_MIPMAPS = [
-  { folder: 'mipmap-mdpi', size: 48 },
-  { folder: 'mipmap-hdpi', size: 72 },
-  { folder: 'mipmap-xhdpi', size: 96 },
-  { folder: 'mipmap-xxhdpi', size: 144 },
-  { folder: 'mipmap-xxxhdpi', size: 192 },
 ];
 
 /**
@@ -221,20 +212,4 @@ runScript('Assets :: Generate Branding Icons', async () => {
     fs.copyFileSync(SOURCE_SVG, path.join(DOCS_THEME_DIR, 'favicon.svg'));
   }
   log.ok('Wrote mdBook docs favicons to theme/');
-
-  // Sync Capacitor Android mipmaps if present
-  if (fs.existsSync(ANDROID_RES_DIR)) {
-    let copied = 0;
-    for (const { folder, size } of ANDROID_MIPMAPS) {
-      const srcPng = path.join(PNG_OUT_DIR, `${size}x${size}.png`);
-      if (!fs.existsSync(srcPng)) continue;
-      const targetDir = path.join(ANDROID_RES_DIR, folder);
-      fs.mkdirSync(targetDir, { recursive: true });
-      for (const name of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
-        fs.copyFileSync(srcPng, path.join(targetDir, name));
-        copied++;
-      }
-    }
-    log.ok(`Synced ${copied} Android launcher mipmap icon files into android/app/src/main/res/`);
-  }
 });

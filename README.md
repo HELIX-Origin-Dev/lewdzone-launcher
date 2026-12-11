@@ -18,7 +18,7 @@ A clean, modern desktop game storefront, multi-host download manager, and game l
 
 - **Dashboard Command Center**: Library health, available updates, active downloads, and favorites at a glance, with quick actions, Continue Playing, community shortcuts, and live Popular / Recently Updated rails.
 - **Community Discovery**: In-app Developers, Member Lists, Blog & News, a filterable A–Z Index, and the LewdZone Leaderboard with the full points rules table.
-- **LewdZone Profiles & Session Login**: Optional sign-in with username/password **or** an imported browser session token, unlocking community mirrors plus Favorites, Remote Library, History, Lists, and Notifications in the Profile view.
+- **LewdZone Profiles & Session Login**: Optional sign-in with username/password **or** an imported browser session token, unlocking community mirrors plus Favorites, History, Lists, and Notifications in the Profile view.
 - **Update Center**: Review available updates, install now through save-preserving Smart Install, or schedule for later — due updates only notify, never install silently, and never touch a running game.
 - **Clean Desktop Storefront**: Browse LewdZone's 24,000+ game catalog with a polished dark storefront UI, Discover spotlights (Popular, Recently Updated, New Releases), full-res screenshot lightbox galleries, ratings, changelogs, and 1-click SFW cover blur.
 - **Full Catalog Filtering**: Search by keyword, Platform (`Windows`, `macOS`, `Linux`, `Android`), Engine (`Ren'Py`, `RPG Maker`, `Unity`, `Unreal Engine`, `HTML`, `Wolf RPG`, `Godot`, `Flash`), Status (`Finished`, `Ongoing`, `Demo`, `Onhold`, `Abandoned`), Sort order, and Include/Exclude Tags.
@@ -27,9 +27,9 @@ A clean, modern desktop game storefront, multi-host download manager, and game l
   - **Tier 1 (Native Automated Streaming)**: Direct Node.js streaming downloads with speed/ETA tracking, automatic mirror failover, and cryptographic integrity verification for **Pixeldrain** (REST API + SHA-256), **Gofile** (REST API + MD5), **MEGA** (`megajs`), **Anonzip** (SHA-256), **Catbox**, **FileKnot**, and **Transfaze**.
   - **Tier 2 (Ad-Blocked Safe Download View)**: Hosts gated by Cloudflare Turnstile or human checks (**Buzzheavier**, **MediaFire**, **Vikingfile**, **AkiraBox**, **DataNodes**, **Workupload**, **UploadHaven**, **UploadNow**, **Mixdrop**) open inside a strictly ad-blocked, popup-killed Electron modal whose `will-download` stream feeds straight into the native Download Manager.
 - **Built-In AdShield**: Multi-layer Electron ad & popup blocker combining `@ghostery/adblocker-electron` (EasyList + EasyPrivacy), custom LewdZone & file-host blocklists, hard pop-under kill (`setWindowOpenHandler -> deny`), and top-level navigation domain guards.
-- **Full Cross-Platform Support (Windows, macOS, Linux, Android & Web)**:
+- **Full Cross-Platform Desktop Support (Windows, macOS, Linux & Web)**:
   - Native desktop builds for **Windows** (`.exe`/`.bat`), **macOS** (`.app`/`.dmg`/`.sh` with native `hiddenInset` titlebar chrome), and **Linux** (`.AppImage`/`.sh`/`.x86_64`/ELF binaries with automatic `chmod +x` permission restoration).
-  - First-class **Android (`.apk`)** download management & **1-click ADB sideloading** (`electron/services/androidBridge.ts`) to connected phones, tablets, or emulators (Waydroid, BlueStacks, WSA) — plus **CG Pack** and ad-blocked **Web/HTML** game launching!
+  - First-class **Android game (`.apk`)** download management & **1-click ADB sideloading** (`electron/services/androidBridge.ts`) to connected phones, tablets, or emulators (Waydroid, BlueStacks, WSA) — plus **CG Pack** and ad-blocked **Web/HTML** game launching!
   - Multi-platform **Smart Install selector** on every game page so you can download builds for your current OS or any other LewdZone platform cleanly.
 
 ## Architecture
@@ -88,8 +88,6 @@ npm run build::package::win    # Build Windows NSIS + Portable via electron-buil
 npm run build::package::mac    # Build macOS DMG + ZIP via electron-builder
 npm run build::package::linux  # Build Linux AppImage + DEB via electron-builder
 npm run build::package::all     # Build all desktop targets
-npm run build::android::sync    # Build renderer, sync LewdZone icons & Capacitor Android project
-npm run build::package::android # Build Android Companion APK via Gradle (requires Android SDK)
 npm run clean::dist             # Clean dist/, dist-electron/, release/
 ```
 

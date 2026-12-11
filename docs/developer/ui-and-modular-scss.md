@@ -30,7 +30,7 @@ Game cards must never re-implement their own data cleanup or artwork markup:
 - **`src/components/GameCover.tsx`** — the single artwork block: 16:9.5 aspect ratio, `object-fit: cover`, SFW blur, `CoverOverlayBadges` left/right slots, optional bottom overlay, list-mode sizing, and a fallback tile when no artwork exists. Used by `GameCard` (catalog, dashboard, profile collections) and by My Library cards.
 - **`GameCard`** additionally backfills `engine`, `version`, and platform pills from the installed library entry when a sparse remote/profile summary lacks them, so the same game looks identical everywhere.
 
-Section ownership: LewdZone account collections (Favorites, Remote Library, History, Lists, Notifications) render only in **Profile**. **My Library** renders installed titles with collection filters and does not duplicate those sections as filters.
+Section ownership: LewdZone account collections (Favorites, History, Lists, Notifications) render only in **Profile**. **My Library** renders installed titles with collection filters and does not duplicate those sections as filters.
 
 ---
 

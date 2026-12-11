@@ -6,7 +6,6 @@
 
 - **Node.js 20+** (tested through Node 26; CI runs Node 22 LTS)
 - **npm** (use `npm.cmd` in Windows PowerShell if script execution policy restricts `npm.ps1`)
-- **Optional (Android APK compilation locally)**: JDK 21 + Android SDK (`ANDROID_HOME`)
 
 ---
 
@@ -38,8 +37,7 @@ scripts/
 │   ├── all.mjs                # Electron TypeScript + Vite Modular SCSS production build
 │   ├── electron.mjs           # Compile electron/ + shared/ -> dist-electron/
 │   ├── renderer.mjs           # Bundle src/ -> dist/ via Vite
-│   ├── package.mjs            # electron-builder packaging (--target=win|mac|linux|all)
-│   └── android.mjs            # Vite build + Android mipmap icon sync + Capacitor sync / Gradle APK
+│   └── package.mjs            # electron-builder packaging (--target=win|mac|linux|all)
 ├── check/
 │   ├── typecheck.mjs          # Dual tsconfig verification (renderer + Electron)
 │   └── live-smoke.mjs         # Live end-to-end parser, transfer sanitizer & Pixeldrain API smoke test
@@ -55,7 +53,7 @@ scripts/
     └── ensure-electron.mjs    # Verifies Electron binary & extracts cached zip via 7za if missing
 ```
 
-> **Direct Node Execution**: `scripts/_common.mjs` resolves JS CLI binaries (`tsc`, `vite`, `wait-on`, `electron`, `electron-builder`, `capacitor`) directly via `process.execPath` with `shell: false`, avoiding Node 24/26 `DEP0190` shell warnings and Windows `.cmd` quoting bugs.
+> **Direct Node Execution**: `scripts/_common.mjs` resolves JS CLI binaries (`tsc`, `vite`, `wait-on`, `electron`, `electron-builder`) directly via `process.execPath` with `shell: false`, avoiding Node 24/26 `DEP0190` shell warnings and Windows `.cmd` quoting bugs.
 
 ---
 
@@ -74,8 +72,6 @@ scripts/
 | `npm run build::package::mac` | `scripts/build/package.mjs --target=mac` | Build macOS DMG + ZIP |
 | `npm run build::package::linux` | `scripts/build/package.mjs --target=linux` | Build Linux AppImage + DEB |
 | `npm run build::package::all` | `scripts/build/package.mjs --target=all` | Build all desktop targets |
-| `npm run build::android::sync` | `scripts/build/android.mjs --mode=sync` | Build renderer, sync LewdZone icons & Capacitor Android |
-| `npm run build::package::android` | `scripts/build/android.mjs --mode=apk` | Sync & build Android APK via Gradle |
 | `npm run check::type` | `scripts/check/typecheck.mjs` | Typecheck both `tsconfig.json` and `tsconfig.electron.json` |
 | `npm run check::live` | `scripts/check/live-smoke.mjs` | Live integration smoke test against LewdZone & Pixeldrain |
 | `npm run setup::electron` | `scripts/setup/ensure-electron.mjs` | Ensure Electron binary is intact |

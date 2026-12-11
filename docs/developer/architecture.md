@@ -1,6 +1,6 @@
 # System Architecture
 
-LewdZone Launcher is structured around **strict modularity** and **single-source-of-truth shared logic** so desktop (Electron) and mobile (Capacitor Android) reuse the exact same UI, types, host metadata, HTML parsers, and transfer token utilities without duplication.
+LewdZone Launcher is structured around **strict modularity** and **single-source-of-truth shared logic** so the React renderer and Electron main process reuse the exact same types, host metadata, HTML parsers, and transfer token utilities without duplication.
 
 ---
 
@@ -8,7 +8,7 @@ LewdZone Launcher is structured around **strict modularity** and **single-source
 
 ```text
 lewdzone-launcher/
-├── shared/                      # Runtime-agnostic TypeScript modules (Electron + Browser/Capacitor)
+├── shared/                      # Runtime-agnostic TypeScript modules (Electron main + renderer)
 │   ├── types.ts                 # Canonical domain types + LewdZoneAPI contract
 │   ├── lewdzoneParser.ts        # Cheerio HTML parsers (Home, Catalog, GameDetail, Tags, XSS sanitization)
 │   ├── transfer.ts              # /go/#t=v1 base64url decoder & revealed URL sanitizer
@@ -21,13 +21,11 @@ lewdzone-launcher/
 │   ├── preload.ts               # Sandboxed contextBridge exposing window.lz
 │   └── services/                # Modular backend services (downloads, adblock, saves, security, etc.)
 ├── src/                         # React 19 + Modular SCSS frontend (Vite -> dist/)
-│   ├── main.tsx                 # Dynamic bootstrap (installs Capacitor bridge only when !window.lz)
-│   ├── platform/                # Android Capacitor bridge + mobile resolvers + native plugin wrapper
+│   ├── main.tsx                 # App entry (ReactDOM render)
 │   ├── context/                 # LauncherContext global state & IPC subscriptions
 │   ├── styles/                  # _tokens.scss, _mixins.scss, _reset.scss, global.scss
 │   ├── components/              # Shared UI primitives (ui/*) + layout/feature components
 │   └── pages/                   # Discover, Catalog, GameDetail, Library, Downloads, Settings
-├── android/                     # Capacitor Android Gradle project + LewdZoneNativePlugin & SafeDownloadActivity
 ├── build/                       # Tracked app icons (build/icons/) & macOS entitlements.mac.plist
 ├── scripts/                     # Modular ESM automation scripts (.mjs) + scripts/_common.mjs
 ├── docs/                        # mdBook documentation (user/*, developer/*, css/custom.css)
@@ -55,20 +53,10 @@ flowchart TB
         Preload --> IPC --> Services
     end
 
-    subgraph Mobile["Capacitor Android (src/platform/ + android/)"]
-        CapBridge["capacitorBridge.ts (lazy-loaded)"]
-        CapHttp["CapacitorHttp (Native Android TLS)"]
-        NativeJava["LewdZoneNativePlugin + SafeDownloadActivity + ApkInstallReceiver"]
-        CapBridge --> CapHttp
-        CapBridge --> NativeJava
-    end
-
     Runtime -->|"Electron"| Preload
-    Runtime -->|"Android WebView"| CapBridge
 
     SharedCore["shared/ (types, lewdzoneParser, transfer, hosts, format, platform)"]
     Services --> SharedCore
-    CapBridge --> SharedCore
 ```
 
 ---
@@ -87,13 +75,13 @@ All renderer-to-native interactions pass through the strongly typed `LewdZoneAPI
 | `window.lz.privacy` | Salted SHA-256 PIN management, Boss Key trigger & listeners |
 | `window.lz.vault` | OS-encrypted (`safeStorage`) Host Credentials Vault summary/set/clear |
 | `window.lz.system` | Host OS identification (`win32`, `darwin`, `linux`, `android`, `other`) |
-| `window.lz.android` | Desktop ADB device discovery & APK sideloading (or local Android installer trigger on mobile) |
+| `window.lz.android` | Desktop ADB device discovery & APK sideloading for Android games |
 | `window.lz.adblock` | Live AdShield counters & recent blocked telemetry stream |
 
 ---
 
 ## Key Architectural Principles
 
-1. **Single Parser, Multiple Runtimes**: Neither Electron nor Android duplicates HTML selectors, extra-link classification, or changelog XSS sanitization—both import `shared/lewdzoneParser.ts`.
-2. **Zero Desktop Bloat from Mobile Code**: `src/main.tsx` dynamically imports `src/platform/capacitorBridge.ts` only when `window.lz` is absent, allowing Vite to code-split Capacitor code into a separate lazy chunk.
+1. **Single Parser**: Renderer and Electron main both import `shared/lewdzoneParser.ts`; HTML selectors, extra-link classification, and changelog XSS sanitization are never duplicated.
+2. **Desktop-Only Runtime**: `window.lz` is always provided by the Electron preload bridge; there is no mobile/Capacitor runtime.
 3. **Fail-Safe Persistence**: All Electron JSON stores write atomically and live in OS-standard roaming/local app data directories (`electron/services/store.ts`), never polluting user `Documents`.

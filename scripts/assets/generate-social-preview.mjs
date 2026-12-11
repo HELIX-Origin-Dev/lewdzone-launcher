@@ -135,7 +135,7 @@ try {
   $g.DrawString($subText, $subFont, $mutedBrush, (New-Object System.Drawing.RectangleF(68, 306, 470, 110)))
 
   # Platform pills row
-  $platforms = @('Windows', 'macOS', 'Linux', 'Android')
+  $platforms = @('Windows', 'macOS', 'Linux')
   $pillFont = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
   $pillBg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 22, 25, 38))
   $pillBorder = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(80, 148, 163, 184), 1.1)

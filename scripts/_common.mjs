@@ -62,7 +62,6 @@ const NODE_BIN_ENTRIES = {
   'wait-on': 'node_modules/wait-on/bin/wait-on',
   electron: 'node_modules/electron/cli.js',
   'electron-builder': 'node_modules/electron-builder/cli.js',
-  capacitor: 'node_modules/@capacitor/cli/bin/capacitor',
 };
 
 /**
