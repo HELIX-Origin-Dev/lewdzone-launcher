@@ -43,6 +43,7 @@ export interface GameSummary {
   platforms: string[];
   tags: TagItem[];
   rating?: number;
+  ratingVotes?: number;
   updatedAt?: string;
   releasedAt?: string;
   views?: string;
@@ -398,6 +399,11 @@ export interface ProfileListItem {
   gameCount?: number;
   viewCount?: number;
   isAutomatic: boolean;
+  visibility?: string;
+  /** Profile page grouping: lists the user created vs saved from others. */
+  section?: 'mine' | 'saved';
+  author?: string;
+  saveCount?: number;
 }
 
 export type GameRequestStatus = 'open' | 'accepted' | 'done' | 'closed';
@@ -493,6 +499,7 @@ export interface LZLauncherAPI {
     getAzGames: (forceRefresh?: boolean) => Promise<AzGameEntry[]>;
     getLeaderboard: (forceRefresh?: boolean) => Promise<LeaderboardData>;
     getCommunityLists: (forceRefresh?: boolean) => Promise<ProfileListItem[]>;
+    getListGames: (listRef: string) => Promise<GameSummary[]>;
     clearCache: () => Promise<void>;
   };
   // LewdZone Per-User Profile & Auth

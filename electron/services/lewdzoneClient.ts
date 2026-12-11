@@ -10,6 +10,7 @@ import type {
   GameCommentItem,
   GameDetail,
   GameStatsSummary,
+  GameSummary,
   HomeData,
   LeaderboardData,
   ProfileListItem,
@@ -31,6 +32,7 @@ import {
   parseHomeRailsHtml,
   parseLeaderboardHtml,
   parsePlatformsPayload,
+  parseProfileCollectionHtml,
   parseProfileListsHtml,
   parseSiteDiscordUrl,
   resolveLewdZoneUrl,
@@ -414,6 +416,41 @@ export function getLeaderboard(forceRefresh = false): Promise<LeaderboardData> {
 
 export function getCommunityLists(forceRefresh = false): Promise<ProfileListItem[]> {
   return fetchCommunity('lists', '/lists/', parseProfileListsHtml, 30 * 60 * 1000, forceRefresh);
+}
+
+/**
+ * Fetches the games contained in a single list for in-app display.
+ * Accepts a list slug, a site path (`/lists/<slug>/`), or a full list URL.
+ * Uses the session-authenticated fetch so private/system lists resolve when
+ * signed in; results are cached per auth scope (a guest cache entry must
+ * never serve a signed-in list, or vice versa).
+ */
+export async function getListGames(listRef: string): Promise<GameSummary[]> {
+  const ref = (listRef || '').trim();
+  if (!ref) return [];
+
+  let path: string;
+  if (/^https?:\/\//i.test(ref) || ref.startsWith('//')) {
+    try {
+      path = new URL(ref.startsWith('//') ? `https:${ref}` : ref).pathname;
+    } catch {
+      return [];
+    }
+  } else if (ref.startsWith('/')) {
+    path = ref;
+  } else {
+    path = `/lists/${ref.split('/').map(encodeURIComponent).join('/')}`;
+  }
+  if (!path.endsWith('/')) path += '/';
+
+  const cacheKey = `list-games:${path}:${authCacheScope()}`;
+  const hit = await cacheGet<GameSummary[]>(cacheKey);
+  if (hit) return hit;
+
+  const html = await fetchHtml(`${LEWDZONE_BASE_URL}${path}`);
+  const games = parseProfileCollectionHtml(html);
+  if (games.length > 0) cacheSet(cacheKey, games, 5 * 60 * 1000);
+  return games;
 }
 
 export async function searchQuick(query: string): Promise<QuickSearchItem[]> {

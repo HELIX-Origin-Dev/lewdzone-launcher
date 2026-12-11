@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Bell,
   CheckCheck,
+  ChevronRight,
   Clock,
   ExternalLink,
   Heart,
@@ -16,6 +17,7 @@ import { isSlugTitle, normalizeGameSummary } from '@shared/gameSummary';
 import { getPlatformLabel } from '@shared/format';
 import { useLauncher } from '@/context/LauncherContext';
 import { GameCard } from '@/components/GameCard';
+import { ListGamesView } from '@/components/ListGamesView';
 import { SessionTokenSignIn } from '@/components/SessionTokenSignIn';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -80,10 +82,13 @@ export const ProfilePage: React.FC = () => {
     loginWithCredentials,
     logoutAccount,
     refreshAuth,
+    settings,
     notify,
   } = useLauncher();
+  const blur = Boolean(settings?.sfwBlurCovers);
 
   const [tab, setTab] = useState<ProfileTab>('favorites');
+  const [selectedList, setSelectedList] = useState<ProfileListItem | null>(null);
   const [games, setGames] = useState<GameSummary[]>([]);
   const [profileLists, setProfileLists] = useState<ProfileListItem[]>([]);
   const [notifications, setNotifications] = useState<LewdZoneNotification[]>([]);
@@ -179,6 +184,25 @@ export const ProfilePage: React.FC = () => {
     );
   }
 
+  // Mirror the site's /profile/lists/ grouping: created lists first,
+  // then lists saved from other players.
+  const mineLists = profileLists.filter((item) => item.section !== 'saved');
+  const savedLists = profileLists.filter((item) => item.section === 'saved');
+  const listGroups = [
+    {
+      key: 'mine',
+      heading: 'My Lists',
+      sub: `${mineLists.length} list${mineLists.length === 1 ? '' : 's'}`,
+      items: mineLists,
+    },
+    {
+      key: 'saved',
+      heading: 'Saved Lists',
+      sub: `${savedLists.length} list${savedLists.length === 1 ? '' : 's'} from other players`,
+      items: savedLists,
+    },
+  ].filter((group) => group.items.length > 0);
+
   return (
     <div className={styles.page}>
       <section className={styles.header}>
@@ -230,31 +254,46 @@ export const ProfilePage: React.FC = () => {
       <div className={styles.tabs}>
         <button
           className={`${styles.tabBtn} ${tab === 'favorites' ? styles.tabActive : ''}`}
-          onClick={() => setTab('favorites')}
+          onClick={() => {
+            setTab('favorites');
+            setSelectedList(null);
+          }}
         >
           <Heart size={14} /> Favorites
         </button>
         <button
           className={`${styles.tabBtn} ${tab === 'library' ? styles.tabActive : ''}`}
-          onClick={() => setTab('library')}
+          onClick={() => {
+            setTab('library');
+            setSelectedList(null);
+          }}
         >
           <Library size={14} /> Remote Library
         </button>
         <button
           className={`${styles.tabBtn} ${tab === 'history' ? styles.tabActive : ''}`}
-          onClick={() => setTab('history')}
+          onClick={() => {
+            setTab('history');
+            setSelectedList(null);
+          }}
         >
           <Clock size={14} /> History
         </button>
         <button
           className={`${styles.tabBtn} ${tab === 'lists' ? styles.tabActive : ''}`}
-          onClick={() => setTab('lists')}
+          onClick={() => {
+            setTab('lists');
+            setSelectedList(null);
+          }}
         >
           <List size={14} /> Lists
         </button>
         <button
           className={`${styles.tabBtn} ${tab === 'notifications' ? styles.tabActive : ''}`}
-          onClick={() => setTab('notifications')}
+          onClick={() => {
+            setTab('notifications');
+            setSelectedList(null);
+          }}
         >
           <Bell size={14} /> Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
         </button>
@@ -316,38 +355,73 @@ export const ProfilePage: React.FC = () => {
           </div>
         )
       ) : tab === 'lists' ? (
-        profileLists.length === 0 ? (
+        selectedList ? (
+          <ListGamesView item={selectedList} onBack={() => setSelectedList(null)} />
+        ) : profileLists.length === 0 ? (
           <EmptyState
             icon={<List size={22} />}
             title="No lists yet"
             description="Lists you create on LewdZone will appear here."
           />
         ) : (
-          <div className={styles.listGrid}>
-            {profileLists.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={styles.listCard}
-                onClick={() => void window.lz.window.openExternal(item.url)}
-              >
-                {item.coverUrl ? (
-                  <img className={styles.listCover} src={item.coverUrl} alt="" loading="lazy" />
-                ) : (
-                  <div className={styles.listCoverPlaceholder}>
-                    <List size={24} />
-                  </div>
-                )}
-                <span className={styles.listDetails}>
-                  <strong>{item.title}</strong>
-                  {item.description && <span>{item.description}</span>}
-                  <span className={styles.listStats}>
-                    {item.gameCount !== undefined ? `${item.gameCount} games` : ''}
-                    {item.viewCount !== undefined ? ` · ${item.viewCount.toLocaleString()} views` : ''}
-                    {item.isAutomatic ? ' · Auto-updated' : ''}
-                  </span>
-                </span>
-              </button>
+          <div className={styles.listsSections}>
+            {listGroups.map((group) => (
+              <section key={group.key} className={styles.listSection}>
+                <div className={styles.listSectionHead}>
+                  <h3>{group.heading}</h3>
+                  <span>{group.sub}</span>
+                </div>
+                <div className={styles.listRows}>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={styles.listRow}
+                      onClick={() => setSelectedList(item)}
+                      aria-label={`Open list ${item.title}`}
+                    >
+                      {item.coverUrl ? (
+                        <img
+                          className={`${styles.listThumb} ${blur ? styles.blurred : ''}`}
+                          src={item.coverUrl}
+                          alt=""
+                          loading="lazy"
+                        />
+                      ) : (
+                        <span className={styles.listIcon}>
+                          {item.visibility === 'System' ? <Clock size={18} /> : <List size={18} />}
+                        </span>
+                      )}
+                      <span className={styles.listBody}>
+                        <span className={styles.listTitleRow}>
+                          <strong>{item.title}</strong>
+                          {item.visibility && (
+                            <span className={styles.visibilityBadge}>{item.visibility}</span>
+                          )}
+                        </span>
+                        <span className={styles.listSub}>
+                          {[
+                            item.author ? `by ${item.author}` : '',
+                            item.gameCount !== undefined
+                              ? `${item.gameCount} game${item.gameCount === 1 ? '' : 's'}`
+                              : '',
+                            item.viewCount !== undefined
+                              ? `${item.viewCount.toLocaleString()} views`
+                              : '',
+                            item.saveCount !== undefined
+                              ? `${item.saveCount} save${item.saveCount === 1 ? '' : 's'}`
+                              : '',
+                            item.isAutomatic ? 'Auto-updated' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                      <ChevronRight size={16} className={styles.listArrow} />
+                    </button>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         )

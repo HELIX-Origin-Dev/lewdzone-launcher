@@ -35,6 +35,7 @@ import {
   getBlogPosts,
   getCommunityLists,
   getDevelopers,
+  getListGames,
   getHomeData,
   getLeaderboard,
   getVersionNotes,
@@ -444,6 +445,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('store:getCommunityLists', (_e, forceRefresh?: boolean) =>
     getCommunityLists(Boolean(forceRefresh))
   );
+  ipcMain.handle('store:getListGames', (_e, listRef?: string) => getListGames(String(listRef || '')));
   ipcMain.handle('store:clearCache', () => clearStoreCache());
 
   // LewdZone Per-User Profile & Auth

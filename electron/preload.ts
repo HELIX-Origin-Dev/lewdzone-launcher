@@ -49,6 +49,7 @@ const api: LZLauncherAPI = {
     getLeaderboard: (forceRefresh?: boolean) => ipcRenderer.invoke('store:getLeaderboard', forceRefresh),
     getCommunityLists: (forceRefresh?: boolean) =>
       ipcRenderer.invoke('store:getCommunityLists', forceRefresh),
+    getListGames: (listRef: string) => ipcRenderer.invoke('store:getListGames', listRef),
     clearCache: () => ipcRenderer.invoke('store:clearCache'),
   },
   auth: {

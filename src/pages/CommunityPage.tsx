@@ -18,6 +18,7 @@ import type {
   ProfileListItem,
 } from '@shared/types';
 import { useLauncher } from '@/context/LauncherContext';
+import { ListGamesView } from '@/components/ListGamesView';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -40,6 +41,7 @@ export const CommunityPage: React.FC = () => {
 
   const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
   const [lists, setLists] = useState<ProfileListItem[]>([]);
+  const [selectedList, setSelectedList] = useState<ProfileListItem | null>(null);
   const [posts, setPosts] = useState<BlogPostItem[]>([]);
   const [az, setAz] = useState<AzGameEntry[]>([]);
   const [board, setBoard] = useState<LeaderboardData>({ topUsers: [], rules: [] });
@@ -99,7 +101,10 @@ export const CommunityPage: React.FC = () => {
             <button
               key={t.id}
               className={`${styles.tabBtn} ${tab === t.id ? styles.tabActive : ''}`}
-              onClick={() => setCommunityTab(t.id)}
+              onClick={() => {
+                setCommunityTab(t.id);
+                setSelectedList(null);
+              }}
             >
               <Icon size={14} /> {t.label}
             </button>
@@ -157,12 +162,19 @@ export const CommunityPage: React.FC = () => {
           </div>
         )
       ) : tab === 'lists' ? (
-        lists.length === 0 ? (
+        selectedList ? (
+          <ListGamesView item={selectedList} onBack={() => setSelectedList(null)} />
+        ) : lists.length === 0 ? (
           <EmptyState icon={<List size={22} />} title="No lists found" description="Try refreshing." />
         ) : (
           <div className={styles.listGrid}>
             {lists.map((item) => (
-              <button key={item.id} className={styles.listCard} onClick={() => openExternal(item.url)}>
+              <button
+                key={item.id}
+                className={styles.listCard}
+                onClick={() => setSelectedList(item)}
+                aria-label={`Open list ${item.title}`}
+              >
                 {item.coverUrl ? (
                   <img
                     className={`${styles.listCover} ${blur ? styles.blurred : ''}`}
@@ -179,11 +191,17 @@ export const CommunityPage: React.FC = () => {
                   <strong>{item.title}</strong>
                   {item.description && <span>{item.description}</span>}
                   <span className={styles.listStats}>
-                    {item.gameCount !== undefined
-                      ? `${item.gameCount} game${item.gameCount === 1 ? '' : 's'}`
-                      : ''}
-                    {item.viewCount !== undefined ? ` · ${item.viewCount.toLocaleString()} views` : ''}
-                    {item.isAutomatic ? ' · Auto-updated' : ''}
+                    {[
+                      item.gameCount !== undefined
+                        ? `${item.gameCount} game${item.gameCount === 1 ? '' : 's'}`
+                        : '',
+                      item.viewCount !== undefined
+                        ? `${item.viewCount.toLocaleString()} views`
+                        : '',
+                      item.isAutomatic ? 'Auto-updated' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 </span>
               </button>

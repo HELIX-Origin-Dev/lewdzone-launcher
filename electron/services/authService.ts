@@ -453,19 +453,45 @@ export async function fetchProfileLists(): Promise<ProfileListItem[]> {
   if (!cachedState.isAuthenticated) {
     throw new Error('Sign in to your LewdZone account to view your lists.');
   }
-  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/profile/lists/`, {
-    headers: {
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Cache-Control': 'no-cache',
-    },
-  });
+  const headers = {
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Cache-Control': 'no-cache',
+  };
+  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/profile/lists/`, { headers });
   if (!res.ok) {
     throw new Error(`Failed to load LewdZone profile lists (HTTP ${res.status}).`);
   }
-  if (res.url && new URL(res.url).pathname.startsWith('/login')) {
+  const finalPath = res.url ? new URL(res.url).pathname : '';
+  if (finalPath.startsWith('/login')) {
     throw new Error('LewdZone redirected to sign-in. Please refresh your account session.');
   }
-  return parseProfileListsHtml(await res.text());
+  const lists = parseProfileListsHtml(await res.text());
+
+  // `/profile/lists/` may not be a standalone page: like the removed
+  // fabricated `/profile/saves` endpoint, it can redirect to the profile
+  // hub. Saved community lists may also only surface in hub sections
+  // while created lists live on `/profile/lists/`. Fetch the hub exactly
+  // once (unless the primary response already was the hub) and merge in
+  // any lists the primary page missed. No retry loop beyond this.
+  const alreadyHub = finalPath.replace(/\/+$/, '').endsWith('/profile');
+  if (alreadyHub) return lists;
+  try {
+    const hubRes = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/profile/`, { headers });
+    if (!hubRes.ok) return lists;
+    const hubPath = hubRes.url ? new URL(hubRes.url).pathname : '';
+    if (hubPath.startsWith('/login')) return lists;
+    const hubLists = parseProfileListsHtml(await hubRes.text());
+    const seen = new Set(lists.map((item) => item.id.toLowerCase()));
+    for (const item of hubLists) {
+      if (!seen.has(item.id.toLowerCase())) {
+        seen.add(item.id.toLowerCase());
+        lists.push(item);
+      }
+    }
+    return lists;
+  } catch {
+    return lists;
+  }
 }
 
 export async function submitGameComment(

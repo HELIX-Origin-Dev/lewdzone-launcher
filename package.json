@@ -33,6 +33,7 @@
     "check::type::renderer": "node scripts/check/typecheck.mjs --target=renderer",
     "check::type::electron": "node scripts/check/typecheck.mjs --target=electron",
     "check::live": "node scripts/check/live-smoke.mjs",
+    "check::lists": "node scripts/check/lists-parser-offline.mjs",
     "setup::electron": "node scripts/setup/ensure-electron.mjs",
     "assets::icons": "node scripts/assets/generate-icons.mjs",
     "assets::installer": "node scripts/assets/generate-installer-art.mjs",

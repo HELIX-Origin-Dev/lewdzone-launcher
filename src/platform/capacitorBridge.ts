@@ -558,6 +558,7 @@ export function installCapacitorBridge(): void {
       getAzGames: async () => [],
       getLeaderboard: async () => ({ topUsers: [], rules: [] }),
       getCommunityLists: async () => [],
+      getListGames: async () => [],
       getGameComments: async () => ({ comments: [], totalCount: 0 }),
       clearCache: async () => {
         memCache.clear();

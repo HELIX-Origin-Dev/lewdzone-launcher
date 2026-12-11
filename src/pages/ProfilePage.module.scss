@@ -151,6 +151,128 @@
   color: $text-secondary;
 }
 
+.blurred {
+  filter: blur(14px) brightness(0.75);
+
+  .listCard:hover &,
+  .listRow:hover & {
+    filter: blur(10px) brightness(0.85);
+  }
+}
+
+.listsSections {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.listSectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: $text-primary;
+  }
+
+  span {
+    color: $text-muted;
+    font-size: 12px;
+  }
+}
+
+.listRows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  color: $text-primary;
+  background: $bg-card;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-md;
+  cursor: pointer;
+  transition: border-color $transition-fast, background $transition-fast;
+
+  &:hover {
+    border-color: $accent-border;
+    background: rgba(255, 255, 255, 0.04);
+  }
+}
+
+.listThumb,
+.listIcon {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 48px;
+  border-radius: $radius-sm;
+  object-fit: cover;
+  background: $bg-input;
+}
+
+.listIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $text-secondary;
+}
+
+.listBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.listTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+}
+
+.visibilityBadge {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-pill;
+  color: $text-secondary;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.listSub {
+  color: $text-muted;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listArrow {
+  flex: 0 0 auto;
+  color: $text-muted;
+}
+
 .listDetails {
   display: flex;
   min-width: 0;

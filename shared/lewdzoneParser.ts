@@ -41,6 +41,19 @@ function cleanText(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Text with spaces between sibling elements. Cheerio .text() concatenates
+ * compact SSR markup with no separator ("Play laterSystem0 gamesEdit"),
+ * which breaks word-boundary regexes on counts/meta in sibling elements.
+ */
+function spacedTextOf($el: cheerio.Cheerio<any>): string {
+  const nodeText = (node: any): string => {
+    if (node.type === 'text') return node.data || '';
+    return (node.children || []).map(nodeText).join(' ');
+  };
+  return cleanText($el.toArray().map(nodeText).join(' '));
+}
+
 function capitalizeState(raw: string): string {
   const s = cleanText(raw);
   if (!s) return '';
@@ -223,6 +236,16 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
     }
   });
 
+  // Popover facts can carry the vote count next to the average ("4.4 (972)").
+  let ratingVotes: number | undefined;
+  if (rating !== undefined) {
+    const popText = cleanText($card.find('.gc-pop').text());
+    const voteMatch = popText.match(
+      new RegExp(`${String(rating).replace('.', '\\.')} \\(([\\d,]+)\\)`)
+    );
+    if (voteMatch) ratingVotes = Number.parseInt(voteMatch[1].replace(/,/g, ''), 10) || undefined;
+  }
+
   const excerpt = cleanText($card.find('.gc-pop .gc-premise').text());
 
   let engine = engineFromTitle;
@@ -277,6 +300,7 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
     platforms: [],
     tags,
     rating,
+    ratingVotes,
     updatedAt: updatedAt || undefined,
     releasedAt: releasedAt || undefined,
     views: views || undefined,
@@ -563,20 +587,97 @@ export function parseProfileCollectionHtml(html: string): GameSummary[] {
         cleanText($img.attr('alt') || '') ||
         cleanText($card.find('h1, h2, h3, h4, h5').first().text());
       const title = label && label !== slug ? label : slug;
+
+      // List-page rows are not article.gc cards, but they carry the same
+      // sub/meta/premise pieces inside the row container. Extract them
+      // when the container belongs to this one game (otherwise a grid
+      // ancestor would leak the first row's fields into every game).
+      const slugSet = new Set<string>();
+      $card.find('a[href*="/game/"]').each((_, x) => {
+        const s = slugFromUrl($(x).attr('href') || '');
+        if (s) slugSet.add(s);
+      });
+      const $row = slugSet.size <= 1 ? $card : $(a);
+      const developer = cleanText($row.find('.gc-sub a').first().text());
+      const state = capitalizeState(
+        $row.find('.gc-sub .gst').first().attr('title') ||
+          $row.find('.gc-sub .gst title').first().text() ||
+          ''
+      );
+      const version = cleanText($row.find('.gc-sub .gc-ver span').first().text()).replace(
+        /^v\.?\s*/i,
+        ''
+      );
+      const excerpt =
+        spacedTextOf($row.find('.gc-premise').first()) || spacedTextOf($row.find('p').first());
+      let rating: number | undefined;
+      let views: string | undefined;
+      let updatedAt: string | undefined;
+      $row.find('.gc-meta .gc-ib').each((_, ib) => {
+        const $ib = $(ib);
+        const txt = cleanText($ib.text());
+        if (!txt) return;
+        const useHref = $ib.find('use').attr('href') || '';
+        if (useHref.includes('star') || /^\d+(?:\.\d+)?$/.test(txt)) {
+          const val = parseFloat(txt);
+          if (Number.isFinite(val) && rating === undefined) rating = val;
+        } else if (useHref.includes('eye') || /[\d.]+[KM]?$/i.test(txt)) {
+          views = txt;
+        }
+      });
+      if (rating === undefined || !views || !updatedAt) {
+        $row.find('use').each((_, u) => {
+          const useHref = $(u).attr('href') || '';
+          const txt = spacedTextOf($(u).parent());
+          if (!txt) return;
+          if (useHref.includes('star') && rating === undefined) {
+            const val = parseFloat(txt);
+            if (Number.isFinite(val)) rating = val;
+          } else if (useHref.includes('eye') && !views) {
+            views = txt.match(/[\d,.]+\s*[KMB]?/i)?.[0] || txt;
+          } else if (useHref.includes('clock') && !updatedAt) {
+            updatedAt = txt.match(/[\d]+\s*(?:s|m|h|d|w|mo|y)\s*ago/i)?.[0] || txt;
+          }
+        });
+      }
+      let ratingVotes: number | undefined;
+      if (rating !== undefined) {
+        const popText = spacedTextOf($row.find('.gc-pop').first());
+        const voteMatch = popText.match(
+          new RegExp(`${String(rating).replace('.', '\\.')} \\(([\\d,]+)\\)`)
+        );
+        if (voteMatch) ratingVotes = Number.parseInt(voteMatch[1].replace(/,/g, ''), 10) || undefined;
+      }
+      const tags: TagItem[] = [];
+      const seenTags = new Set<string>();
+      $row.find('ul[aria-label="Tags"] a[href*="/game-genre/"]').each((_, tagAnchor) => {
+        const tHref = $(tagAnchor).attr('href') || '';
+        const m = tHref.match(/\/game-genre\/([^/?#]+)\/?/i);
+        const tagLabel = extractCleanTagLabel($(tagAnchor));
+        if (m && tagLabel && !seenTags.has(m[1])) {
+          seenTags.add(m[1]);
+          tags.push({ slug: m[1], label: tagLabel });
+        }
+      });
+
       games.push({
         slug,
         url: resolveLewdZoneUrl(href),
         title,
-        version: '',
-        developer: '',
-        excerpt: '',
+        version,
+        developer,
+        excerpt,
         coverUrl: resolveLewdZoneUrl(img),
         previewImages: img ? [resolveLewdZoneUrl(img)] : [],
         imageCount: img ? 1 : 0,
-        state: '',
+        state,
         engine: '',
         platforms: [],
-        tags: [],
+        tags,
+        rating,
+        ratingVotes,
+        views,
+        updatedAt,
       });
     });
   }
@@ -761,42 +862,468 @@ export function parseGameRequestsHtml(
 
 export function parseProfileListsHtml(html: string): ProfileListItem[] {
   const $ = cheerio.load(html);
-  const lists: ProfileListItem[] = [];
-  const seen = new Set<string>();
+  const bySlug = new Map<string, ProfileListItem>();
+  const titleQuality = new Map<string, number>();
+  const urlIsEdit = new Map<string, boolean>();
 
-  $('main a[href^="/list/"], main a[href^="/lists/"]').each((_, el) => {
-    const $link = $(el);
-    const href = $link.attr('href') || '';
-    const match = href.match(/^\/lists?\/([^/?#]+)\/?/i);
-    const $heading = $link.find('h2, h3, h4').first();
-    const title = cleanText($heading.text());
-    if (!match || !title || seen.has(match[1])) return;
+  const siteHost = (() => {
+    try {
+      return new URL(LEWDZONE_BASE_URL).hostname.toLowerCase();
+    } catch {
+      return '';
+    }
+  })();
 
-    const text = cleanText($link.text());
-    const count = (unit: 'games?' | 'views?'): number | undefined => {
-      const value = text.match(new RegExp(`([\\d,.]+)\\s*(k|m)?\\s+${unit}`, 'i'));
-      if (!value) return undefined;
-      const amount = Number.parseFloat(value[1].replace(/,/g, ''));
+  // Normalize an href to a site path, or null for off-site absolute links.
+  // The previous selector only matched hrefs literally starting with
+  // "/list(s)/", so absolute URLs served by some templates parsed to zero.
+  const listPath = (rawHref: string): string | null => {
+    const href = rawHref.trim();
+    if (!href || href.startsWith('#')) return null;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')) {
+      try {
+        const url = new URL(href.startsWith('//') ? `https:${href}` : href);
+        if (siteHost && url.hostname.toLowerCase() !== siteHost) return null;
+        return url.pathname;
+      } catch {
+        return null;
+      }
+    }
+    const clean = href.replace(/^\.\//, '');
+    return clean.startsWith('/') ? clean : `/${clean}`;
+  };
+
+  type ListLinkInfo = { slug: string; isEdit: boolean; viewPath: string };
+  // A list link can live at `/lists/<slug>`, `/list/<slug>`, or nested under
+  // a profile path (`/profile/lists/<slug>`). The segment after the slug
+  // distinguishes the editor (`.../<slug>/edit`) from the list view itself:
+  // on `/profile/lists/` the edit anchor is often the only one carrying the
+  // list slug, so it must yield the list (title minus "Edit", view URL),
+  // never become a card titled "Edit …" linking to the editor.
+  const listLinkInfo = (rawHref: string): ListLinkInfo | null => {
+    const path = listPath(rawHref);
+    if (!path) return null;
+    const match = path.match(/\/(lists?)\/([^/?#]+)(?:\/([^/?#]+))?/i);
+    if (!match) return null;
+    const slug = match[2];
+    // "/lists/page/2" is pagination, not a list.
+    if (slug.toLowerCase() === 'page') return null;
+    const next = (match[3] || '').toLowerCase();
+    return {
+      slug,
+      isEdit: next === 'edit' || next === 'editor' || next === 'manage',
+      viewPath: `/${match[1]}/${slug}`,
+    };
+  };
+
+  const slugForHref = (rawHref: string): string => listLinkInfo(rawHref)?.slug || '';
+
+  const parseCount = (text: string, unit: 'games?' | 'views?' | 'saves?'): number | undefined => {
+    const toValue = (amountRaw: string, suffix?: string): number | undefined => {
+      const amount = Number.parseFloat(amountRaw.replace(/,/g, ''));
       if (!Number.isFinite(amount)) return undefined;
-      const multiplier = value[2]?.toLowerCase() === 'm' ? 1_000_000 : value[2] ? 1_000 : 1;
+      const multiplier = suffix?.toLowerCase() === 'm' ? 1_000_000 : suffix ? 1_000 : 1;
       return Math.round(amount * multiplier);
     };
-    const cover = $link.find('img').first().attr('src') || '';
+    const trailing = text.match(new RegExp(`([\\d,.]+)\\s*(k|m)?\\s+${unit}\\b`, 'i'));
+    if (trailing) {
+      const value = toValue(trailing[1], trailing[2]);
+      if (value !== undefined) return value;
+    }
+    const labelFirst = text.match(new RegExp(`${unit}\\s*[:\\-]\\s*([\\d,.]+)\\s*(k|m)?\\b`, 'i'));
+    return labelFirst ? toValue(labelFirst[1], labelFirst[2]) : undefined;
+  };
 
-    seen.add(match[1]);
-    lists.push({
-      id: match[1],
-      title,
-      description: cleanText($link.find('p').first().text()) || undefined,
-      url: resolveLewdZoneUrl(href),
-      coverUrl: resolveLewdZoneUrl(cover) || undefined,
-      gameCount: count('games?'),
-      viewCount: count('views?'),
-      isAutomatic: /\bauto\b/i.test(text),
+  const imgSrc = ($scope: cheerio.Cheerio<any>): string => {
+    const $img = $scope.find('img').first();
+    if (!$img.length) return '';
+    const direct = $img.attr('src')?.trim() || $img.attr('data-src')?.trim() || '';
+    if (direct) return direct;
+    const srcset = $img.attr('srcset')?.trim() || '';
+    return srcset.split(',')[0]?.trim().split(/\s+/)[0] || '';
+  };
+
+  // Direct text nodes only, so a title fallback does not swallow the
+  // description/stats siblings that share the anchor.
+  const directText = ($el: cheerio.Cheerio<any>): string =>
+    cleanText(
+      $el
+        .contents()
+        .toArray()
+        .filter((node: any) => node.type === 'text')
+        .map((node: any) => node.data || '')
+        .join(' ')
+    );
+
+  const spacedText = ($el: cheerio.Cheerio<any>): string => spacedTextOf($el);
+
+  type TitleCandidate = { title: string; quality: number };
+  const titleFrom = ($el: cheerio.Cheerio<any>, isAnchor: boolean): TitleCandidate => {
+    const heading = spacedText($el.find('h2, h3, h4').first());
+    if (heading) return { title: heading, quality: 5 };
+    const semibold = spacedText($el.find('span.font-semibold').first());
+    if (semibold) return { title: semibold, quality: 4 };
+    if (!isAnchor) {
+      // Saved-row titles can be plain <strong> text in the card.
+      const strong = spacedText($el.find('strong').first());
+      if (strong) return { title: strong, quality: 3 };
+    }
+    if (isAnchor) {
+      const aria = cleanText($el.attr('aria-label') || '') || cleanText($el.attr('title') || '');
+      if (aria) return { title: aria, quality: 3 };
+      const alt = cleanText($el.find('img').first().attr('alt') || '');
+      if (alt) return { title: alt, quality: 3 };
+      const direct = directText($el);
+      if (direct) return { title: direct, quality: 2 };
+      // Plain-span titles (e.g. button rows with no heading), excluding
+      // stats/badge spans that happen to be first.
+      const span = spacedText($el.find('span').first());
+      if (
+        span &&
+        span.length <= 120 &&
+        !/^[\d,.]+\s*(k|m)?\s+(games?|views?|saves?)/i.test(span) &&
+        !/^(public|private|system|unlisted)$/i.test(span)
+      ) {
+        return { title: span, quality: 2 };
+      }
+    }
+    return { title: '', quality: 0 };
+  };
+
+  // Nearest ancestor that links only to this one list (i.e. its card), so
+  // split cover/title cards can share cover/description/stats without a
+  // broad grid ancestor leaking another card's fields into this one.
+  const cardContainerFor = (
+    $link: cheerio.Cheerio<any>,
+    slugKey: string
+  ): cheerio.Cheerio<any> | null => {
+    let $cursor = $link.parent();
+    for (let depth = 0; $cursor.length && depth < 5; depth++) {
+      const tag = (($cursor.get(0) as any)?.tagName || '').toLowerCase();
+      if (tag === 'body' || tag === 'html') break;
+      const slugs = new Set<string>();
+      $cursor.find('a[href], [data-href], [data-url], [data-link]').each((_, a) => {
+        const $x = $(a);
+        const slug = slugForHref(
+          $x.attr('href') || $x.attr('data-href') || $x.attr('data-url') || $x.attr('data-link') || ''
+        );
+        if (slug) slugs.add(slug.toLowerCase());
+      });
+      if (slugs.size === 1 && slugs.has(slugKey)) return $cursor;
+      $cursor = $cursor.parent();
+    }
+    return null;
+  };
+
+  // Track which profile section ("My Lists" / "Saved Lists" headings on
+  // `/profile/lists/`) each element sits under, in document order. List
+  // titles are headings too, so only exact section headings switch state.
+  const sectionByElement = new Map<any, string>();
+  {
+    let currentSection: string | undefined;
+    $('*').each((_, el) => {
+      const tag = ((el as any).tagName || '').toLowerCase();
+      if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
+        const heading = spacedText($(el)).toLowerCase();
+        if (heading === 'saved lists' || heading === 'saved') currentSection = 'saved';
+        else if (
+          heading === 'my lists' ||
+          heading === 'created lists' ||
+          heading === 'your lists'
+        ) {
+          currentSection = 'mine';
+        }
+      }
+      if (currentSection) sectionByElement.set(el, currentSection);
     });
+  }
+
+  const ingestElement = ($link: cheerio.Cheerio<any>, href: string, skipChrome: boolean) => {
+      if (skipChrome && $link.closest('nav, header, footer').length) return;
+      const info = listLinkInfo(href);
+      if (!info) return;
+      const { slug, isEdit } = info;
+      const key = slug.toLowerCase();
+      const $card = cardContainerFor($link, key);
+      const stripEditPrefix = (text: string): string =>
+        isEdit ? text.replace(/^edit\s+/i, '') : text;
+
+      let title = titleFrom($link, true);
+      if (isEdit) {
+        // An edit anchor's own label ("Edit Play later") is not the list
+        // title, and must lose to a real view anchor for the same list.
+        title = { title: stripEditPrefix(title.title), quality: Math.min(title.quality, 2) };
+      }
+      if (title.quality < 5 && $card) {
+        const fromCard = titleFrom($card, false);
+        if (fromCard.quality > title.quality) {
+          title = { title: stripEditPrefix(fromCard.title), quality: fromCard.quality };
+        }
+      }
+      if (!title.title && $link.find('p').length === 0) {
+        const textTitle = stripEditPrefix(spacedText($link));
+        if (
+          textTitle &&
+          textTitle.length <= 120 &&
+          !/^[\d,.]+\s*(k|m)?\s+(games?|views?)\b/i.test(textTitle)
+        ) {
+          title = { title: textTitle, quality: 1 };
+        }
+      }
+      if (!title.title) return;
+      // List anchors carry UI verb prefixes ("View Play later",
+      // "Edit Play later") in aria-labels/headings; the verb is not part
+      // of the list's name. (Edit-href anchors already had it stripped.)
+      title = { ...title, title: title.title.replace(/^(?:view|edit)\s+/i, '') };
+      if (!title.title) return;
+      // Bare low-confidence text links (buttons/nav) are not list cards.
+      if (
+        title.quality <= 2 &&
+        !$card &&
+        !$link.find('img').length &&
+        !$link.find('p').length
+      ) {
+        return;
+      }
+
+      const linkText = spacedText($link);
+      const cardText = $card ? spacedText($card) : '';
+      const mergedText = cardText ? `${linkText} ${cardText}` : linkText;
+      let description = spacedText($link.find('p').first()) || undefined;
+      if (!description && $card) {
+        description = spacedText($card.find('p').first()) || undefined;
+      }
+      let cover = imgSrc($link);
+      if (!cover && $card) cover = imgSrc($card);
+
+      // The first <p> on profile list rows is a meta line, not a
+      // description: "5 games · Public" (mine) or
+      // "by SomeAuthor · 50 games · 1 save" (saved). Surface author /
+      // visibility / saves instead of duplicating counts as text.
+      let visibility: string | undefined;
+      let author: string | undefined;
+      const section = sectionByElement.get($link.get(0)) as ProfileListItem['section'] | undefined;
+      if (description) {
+        const meta = description.match(
+          /^\s*(?:by\s+(.+?)\s*[·•|\-]\s*)?[\d,.]+\s*(?:k|m)?\s+games?(?:\s*[·•|\-]\s*(?:[\d,.]+\s*(?:k|m)?\s+(?:views?|saves?)|public|private|system|unlisted))*\s*$/i
+        );
+        if (meta) {
+          if (meta[1]) author = cleanText(meta[1]);
+          const vis = description.match(/\b(public|private|system|unlisted)\b/i)?.[1];
+          if (vis) visibility = vis.charAt(0).toUpperCase() + vis.slice(1).toLowerCase();
+          description = undefined;
+        }
+      }
+      // Visibility badge / author can sit outside the meta <p> (badge pill
+      // next to the title, byline in a sibling span). Only fall back to the
+      // merged card text when the meta line was consumed or this is a
+      // saved row, so real descriptions are never mined for stray words.
+      if (!visibility && (!description || section === 'saved')) {
+        const vis = mergedText.match(/\b(public|private|system|unlisted)\b/i)?.[1];
+        if (vis) visibility = vis.charAt(0).toUpperCase() + vis.slice(1).toLowerCase();
+      }
+      if (!author && section === 'saved') {
+        const byline = mergedText.match(/\bby\s+([^\s·•|][^·•|]*?)(?=\s*[·•|]|$)/i)?.[1];
+        if (byline) author = cleanText(byline);
+      }
+      const saveCount = parseCount(mergedText, 'saves?');
+
+      // Index/summary card ("My Lists" · "3 lists", "Saved Lists" · "2 lists"),
+      // not an actual list.
+      const titleKey = title.title.trim().toLowerCase();
+      if (
+        (titleKey === 'my lists' ||
+          titleKey === 'saved lists' ||
+          titleKey === 'created lists' ||
+          titleKey === 'lists' ||
+          titleKey === 'all lists') &&
+        description &&
+        /^\d[\d,.]*\s+lists?$/i.test(description.trim())
+      ) {
+        return;
+      }
+
+      const candidate: ProfileListItem = {
+        id: slug,
+        title: title.title,
+        description,
+        // Edit anchors yield the list view URL, never the editor URL.
+        url: resolveLewdZoneUrl(isEdit ? info.viewPath : listPath(href) || href),
+        coverUrl: resolveLewdZoneUrl(cover) || undefined,
+        gameCount: parseCount(mergedText, 'games?'),
+        viewCount: parseCount(mergedText, 'views?'),
+        isAutomatic: /\bauto\b|\bautomatic\b/i.test(mergedText),
+        visibility,
+        section,
+        author,
+        saveCount,
+      };
+
+      const existing = bySlug.get(key);
+      if (!existing) {
+        bySlug.set(key, candidate);
+        titleQuality.set(key, title.quality);
+        urlIsEdit.set(key, isEdit);
+        return;
+      }
+      // Multiple anchors can point at one list (cover + title + edit); merge.
+      if (title.quality > (titleQuality.get(key) || 0)) {
+        existing.title = candidate.title;
+        titleQuality.set(key, title.quality);
+      }
+      existing.description ||= candidate.description;
+      existing.coverUrl ||= candidate.coverUrl;
+      existing.visibility ||= candidate.visibility;
+      existing.section ||= candidate.section;
+      existing.author ||= candidate.author;
+      if (existing.saveCount === undefined) existing.saveCount = candidate.saveCount;
+      if (existing.gameCount === undefined) existing.gameCount = candidate.gameCount;
+      if (existing.viewCount === undefined) existing.viewCount = candidate.viewCount;
+      existing.isAutomatic = existing.isAutomatic || candidate.isAutomatic;
+      // A real view link always beats an edit-derived URL for the same list.
+      if (urlIsEdit.get(key) && !isEdit) {
+        existing.url = candidate.url;
+        urlIsEdit.set(key, false);
+      } else if (!existing.url) {
+        existing.url = candidate.url;
+      }
+  };
+
+  const ingest = ($anchors: cheerio.Cheerio<any>, skipChrome: boolean) => {
+    $anchors.each((_, el) => {
+      const $link = $(el);
+      ingestElement($link, $link.attr('href') || '', skipChrome);
+    });
+  };
+
+  // Prefer <main> content (the original scope), then merge in
+  // aside/section and finally document-wide anchors (still skipping
+  // chrome navigation): on `/profile/lists/` created lists and saved
+  // community lists can render in different landmarks/containers, and
+  // both must appear. Merging is by slug, so overlap de-dupes and a
+  // view anchor always beats an edit-derived one for the same list.
+  const $mainLinks = $('main a[href]');
+  if ($mainLinks.length) ingest($mainLinks, false);
+  ingest($('aside a[href], section a[href]'), true);
+  ingest($('a[href]'), true);
+
+  // Saved rows may not be anchors at all (button/div rows that navigate
+  // on click): pick up any non-anchor element carrying an explicit list
+  // path in a data attribute, or a bare slug under the Saved heading.
+  // Only lists the anchor passes missed are added.
+  $('*').each((_, el) => {
+    const $el = $(el);
+    const tag = (($el.get(0) as any)?.tagName || '').toLowerCase();
+    if (tag === 'a') return;
+    if ($el.closest('nav, header, footer').length) return;
+    let ref = '';
+    for (const attr of ['data-href', 'data-url', 'data-link', 'data-list-url', 'data-list-href']) {
+      const value = $el.attr(attr);
+      if (value && listLinkInfo(value)) {
+        ref = value;
+        break;
+      }
+    }
+    if (!ref) {
+      const ds = $el.attr('data-slug') || $el.attr('data-list-slug');
+      if (ds && sectionByElement.get(el) === 'saved') ref = `/lists/${ds}`;
+    }
+    if (!ref) return;
+    const info = listLinkInfo(ref);
+    if (!info || bySlug.has(info.slug.toLowerCase())) return;
+    ingestElement($el, ref, true);
   });
 
-  return lists;
+  // RSC flight pass: saved rows rendered by client components may have
+  // no anchor/data-ref in the DOM, but their props are serialized in
+  // self.__next_f chunks with explicit list paths ("url":"/list/<slug>/").
+  // Extract those objects conservatively; DOM-captured lists always win.
+  try {
+    const savedIdx = html.indexOf('Saved Lists');
+    const unescapeField = (raw: string): string => {
+      try {
+        return cleanText(JSON.parse(`"${raw}"`) as string);
+      } catch {
+        return cleanText(raw.replace(/\\(.)/g, '$1'));
+      }
+    };
+    const fieldString = (windowText: string, names: string[]): string => {
+      for (const name of names) {
+        const m = windowText.match(new RegExp(`"${name}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+        if (m && m[1]) return unescapeField(m[1]);
+      }
+      return '';
+    };
+    const fieldNumber = (windowText: string, names: string[]): number | undefined => {
+      for (const name of names) {
+        const m = windowText.match(new RegExp(`"${name}"\\s*:\\s*(\\d+)`));
+        if (m) return Number.parseInt(m[1], 10);
+      }
+      return undefined;
+    };
+    const pathRe = /\\?"(?:url|href|path)\\?"\s*:\s*\\?"(\/(?:lists?)\/([^\/\\"]+))/g;
+    let pathMatch: RegExpExecArray | null;
+    while ((pathMatch = pathRe.exec(html)) !== null) {
+      const slug = pathMatch[2];
+      if (!slug || slug.toLowerCase() === 'page') continue;
+      const key = slug.toLowerCase();
+      if (bySlug.has(key)) continue;
+      const objStart = html.lastIndexOf('{', pathMatch.index);
+      const windowText = html
+        .slice(objStart > 0 ? objStart : pathMatch.index, pathMatch.index + 700)
+        .replace(/\\(.)/g, '$1');
+      const title = fieldString(windowText, ['title', 'name', 'listTitle']);
+      if (!title) continue;
+      const typeField = fieldString(windowText, ['type', 'kind']).toLowerCase();
+      const section: ProfileListItem['section'] =
+        typeField === 'saved'
+          ? 'saved'
+          : typeField === 'mine' || typeField === 'created'
+            ? 'mine'
+            : savedIdx >= 0 && pathMatch.index > savedIdx
+              ? 'saved'
+              : undefined;
+      const authorRaw = fieldString(windowText, [
+        'author',
+        'authorName',
+        'owner',
+        'ownerName',
+        'username',
+        'createdBy',
+      ]);
+      const visibilityRaw = fieldString(windowText, ['visibility', 'access']);
+      const visibility = /^(public|private|system|unlisted)$/i.test(visibilityRaw)
+        ? visibilityRaw.charAt(0).toUpperCase() + visibilityRaw.slice(1).toLowerCase()
+        : undefined;
+      const cover = fieldString(windowText, [
+        'coverUrl',
+        'cover',
+        'coverImage',
+        'thumbnail',
+        'imageUrl',
+        'image',
+      ]);
+      bySlug.set(key, {
+        id: slug,
+        title,
+        url: resolveLewdZoneUrl(pathMatch[1]),
+        coverUrl: cover ? resolveLewdZoneUrl(cover) || undefined : undefined,
+        gameCount: fieldNumber(windowText, ['gameCount', 'gamesCount', 'itemCount', 'count']),
+        viewCount: fieldNumber(windowText, ['viewCount', 'views']),
+        isAutomatic: false,
+        visibility,
+        section,
+        author: authorRaw ? cleanText(authorRaw.replace(/^by\s+/i, '')) : undefined,
+        saveCount: fieldNumber(windowText, ['saveCount', 'savedCount', 'saves']),
+      });
+      titleQuality.set(key, 5);
+      urlIsEdit.set(key, false);
+    }
+  } catch {
+    // Flight payload extraction is best-effort; DOM results stand.
+  }
+
+  return [...bySlug.values()];
 }
 
 function normalizePlatform(raw: string): MirrorPlatform {
