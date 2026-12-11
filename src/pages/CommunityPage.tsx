@@ -34,7 +34,8 @@ const TABS: { id: CommunityTab; label: string; icon: React.ElementType }[] = [
 const AZ_PAGE_SIZE = 300;
 
 export const CommunityPage: React.FC = () => {
-  const { communityTab, setCommunityTab, openGame, notify } = useLauncher();
+  const { communityTab, setCommunityTab, openGame, settings, notify } = useLauncher();
+  const blur = Boolean(settings?.sfwBlurCovers);
   const tab = communityTab;
 
   const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
@@ -118,15 +119,37 @@ export const CommunityPage: React.FC = () => {
         ) : (
           <div className={styles.devGrid}>
             {developers.map((dev) => (
-              <button key={dev.slug} className={styles.devCard} onClick={() => openExternal(dev.url)}>
-                <span className={styles.devCovers}>
-                  {dev.covers.map((src, i) => (
-                    <img key={i} src={src} alt="" loading="lazy" />
-                  ))}
+              <button
+                key={dev.slug}
+                className={styles.devCard}
+                onClick={() => openExternal(dev.url)}
+                title={`Open ${dev.name} on LewdZone`}
+              >
+                {dev.covers.length > 0 ? (
+                  <span className={styles.devCovers}>
+                    {dev.covers.map((src, i) => (
+                      <img
+                        key={i}
+                        src={src}
+                        alt=""
+                        loading="lazy"
+                        className={blur ? styles.blurred : ''}
+                      />
+                    ))}
+                  </span>
+                ) : (
+                  <span className={styles.devCoverFallback} aria-hidden="true">
+                    {dev.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className={styles.devNameRow}>
+                  <span className={styles.devName}>{dev.name}</span>
+                  <ArrowUpRight size={14} className={styles.devOpenIcon} />
                 </span>
-                <span className={styles.devName}>{dev.name}</span>
                 <span className={styles.devMeta}>
-                  {dev.gameCount !== undefined ? `${dev.gameCount} games` : 'Developer'}
+                  {dev.gameCount !== undefined
+                    ? `${dev.gameCount} game${dev.gameCount === 1 ? '' : 's'}`
+                    : 'Developer'}
                   {dev.plays ? ` · ${dev.plays} plays` : ''}
                 </span>
               </button>
@@ -141,7 +164,12 @@ export const CommunityPage: React.FC = () => {
             {lists.map((item) => (
               <button key={item.id} className={styles.listCard} onClick={() => openExternal(item.url)}>
                 {item.coverUrl ? (
-                  <img className={styles.listCover} src={item.coverUrl} alt="" loading="lazy" />
+                  <img
+                    className={`${styles.listCover} ${blur ? styles.blurred : ''}`}
+                    src={item.coverUrl}
+                    alt=""
+                    loading="lazy"
+                  />
                 ) : (
                   <div className={styles.listCoverPlaceholder}>
                     <List size={22} />
@@ -151,7 +179,9 @@ export const CommunityPage: React.FC = () => {
                   <strong>{item.title}</strong>
                   {item.description && <span>{item.description}</span>}
                   <span className={styles.listStats}>
-                    {item.gameCount !== undefined ? `${item.gameCount} games` : ''}
+                    {item.gameCount !== undefined
+                      ? `${item.gameCount} game${item.gameCount === 1 ? '' : 's'}`
+                      : ''}
                     {item.viewCount !== undefined ? ` · ${item.viewCount.toLocaleString()} views` : ''}
                     {item.isAutomatic ? ' · Auto-updated' : ''}
                   </span>

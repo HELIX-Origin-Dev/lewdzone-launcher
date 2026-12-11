@@ -64,32 +64,83 @@
 .devCard {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  gap: 8px;
+  padding: 10px;
   border-radius: $radius-md;
   border: 1px solid $border-subtle;
   background: $bg-card;
   cursor: pointer;
   text-align: left;
-  transition: border-color $transition-fast;
+  transition: border-color $transition-fast, transform $transition-fast, box-shadow $transition-fast;
 
   &:hover {
     border-color: $accent-border;
+    transform: translateY(-2px);
+    box-shadow: $shadow-md;
   }
 }
 
 .devCovers {
   display: flex;
   gap: 4px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: $radius-sm;
+  background: $bg-input;
 
   img {
     flex: 1;
     min-width: 0;
-    aspect-ratio: 4 / 5;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    background: $bg-input;
+    transition: transform 360ms ease, filter 240ms ease;
+
+    .devCard:hover & {
+      transform: scale(1.04);
+    }
+  }
+}
+
+.devCoverFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: $radius-sm;
+  background: linear-gradient(135deg, #131522 0%, #1c1424 100%);
+  color: $accent-text;
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.blurred {
+  filter: blur(14px) brightness(0.75);
+
+  .devCard:hover &,
+  .listCard:hover & {
+    filter: blur(10px) brightness(0.85);
+  }
+}
+
+.devNameRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.devOpenIcon {
+  flex-shrink: 0;
+  color: $accent-text;
+  opacity: 0;
+  transition: opacity $transition-fast;
+
+  .devCard:hover & {
+    opacity: 1;
   }
 }
 

@@ -12,6 +12,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { GameSummary, LewdZoneNotification, ProfileListItem } from '@shared/types';
+import { isSlugTitle, normalizeGameSummary } from '@shared/gameSummary';
+import { getPlatformLabel } from '@shared/format';
 import { useLauncher } from '@/context/LauncherContext';
 import { GameCard } from '@/components/GameCard';
 import { SessionTokenSignIn } from '@/components/SessionTokenSignIn';
@@ -21,6 +23,56 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import styles from './ProfilePage.module.scss';
 
 type ProfileTab = 'favorites' | 'library' | 'history' | 'lists' | 'notifications';
+
+/**
+ * Profile collection markup is sparse (often only cover + title), which made
+ * uninstalled favorites render stripped-down cards next to fully-badged
+ * installed ones. Enrich every profile game from its canonical Game Detail
+ * (cached) so all cards carry the same engine/version/platform/state data;
+ * the only remaining difference is the Installed badge itself.
+ */
+async function enrichProfileGames(games: GameSummary[]): Promise<GameSummary[]> {
+  const needsEnrichment = (g: GameSummary) =>
+    !g.engine || !g.version || !g.platforms?.length || !g.state;
+
+  const enriched = [...games];
+  const targets = games.map((g, i) => ({ g, i })).filter(({ g }) => needsEnrichment(g));
+
+  const BATCH = 4;
+  for (let start = 0; start < targets.length; start += BATCH) {
+    const batch = targets.slice(start, start + BATCH);
+    await Promise.all(
+      batch.map(async ({ g, i }) => {
+        try {
+          const detail = await window.lz.store.getGameDetail(g.slug);
+          const merged: GameSummary = { ...g };
+          if (!merged.engine && detail.engine) merged.engine = detail.engine;
+          if (!merged.version && detail.version) merged.version = detail.version;
+          if (!merged.developer && detail.developer) merged.developer = detail.developer;
+          if (!merged.state && detail.state) merged.state = detail.state;
+          if (!merged.excerpt && detail.synopsis) merged.excerpt = detail.synopsis;
+          if (!merged.coverUrl && detail.coverUrl) merged.coverUrl = detail.coverUrl;
+          if (!merged.views && detail.views) merged.views = detail.views;
+          if (merged.rating === undefined && detail.rating?.votes > 0) {
+            merged.rating = detail.rating.average;
+          }
+          if (!merged.tags?.length && detail.tags?.length) merged.tags = detail.tags;
+          if (!merged.platforms?.length && detail.mirrors?.length) {
+            merged.platforms = [...new Set(detail.mirrors.map((m) => getPlatformLabel(m.platform)))];
+          }
+          if (isSlugTitle(merged.title, merged.slug) && detail.title) {
+            merged.title = detail.title;
+          }
+          enriched[i] = normalizeGameSummary(merged);
+        } catch {
+          // Keep the sparse profile card; enrichment is best-effort.
+        }
+      })
+    );
+  }
+
+  return enriched.map(normalizeGameSummary);
+}
 
 export const ProfilePage: React.FC = () => {
   const {
@@ -54,7 +106,7 @@ export const ProfilePage: React.FC = () => {
           setProfileLists(await window.lz.auth.getProfileLists());
         } else {
           const items = await window.lz.auth.getProfileCollection(activeTab);
-          setGames(items);
+          setGames(await enrichProfileGames(items));
         }
       } catch (err: any) {
         notify(err?.message || 'Failed to load LewdZone profile data', 'danger');

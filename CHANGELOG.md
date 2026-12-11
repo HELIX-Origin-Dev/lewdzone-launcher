@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-11
+
+### Fixed
+- **Catalog/store engine badges**: the engine is back in the pill overlay and no longer prepended to game titles. The parser now reads the site's `.lz-eng` title span as the engine, parses `.gc-dot` released/updated segments correctly (previously the release date landed in the engine field), and `normalizeGameSummary` strips any engine prefix from titles as a safety net.
+- **Profile Favorites cards**: uninstalled favorites now render with the same card design as installed ones. Profile collection games are enriched from their canonical Game Detail (engine, version, platforms, state, developer, rating/views, tags), so the only difference left is the Installed badge.
+
+### Changed
+- **Community Developers tab polish**: uniform 16/9 landscape cover strip (no more portrait-cropped covers or uneven card heights), hover lift/zoom with an external-link arrow, monogram fallback when a developer has no covers, SFW Cover Blur now respected on developer and member-list covers, and pluralization fixes in meta lines.
+
 ## [0.4.1] - 2026-12-11
 
 ### Changed
