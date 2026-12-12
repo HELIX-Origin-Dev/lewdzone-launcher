@@ -59,3 +59,10 @@ Desktop.ini
 .cache/
 userData/
 *.part
+
+# Local agent/tooling artifacts - never commit (HELIX standard)
+/.opencode/
+AGENTS.md
+CLAUDE.md
+/.cursor/
+/.continue/
