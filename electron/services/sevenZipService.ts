@@ -1,10 +1,11 @@
 import fsp from 'fs/promises';
 import path from 'path';
+import sevenBin from '7zip-bin';
 import type { SevenZipStatus, ToolDownloadProgress } from '../../shared/types';
 import { downloadToFile, extractArchive, findBinaryFile, pathExists, runCommand } from './toolDownload';
 
 const DOWNLOAD_PAGE_URL = 'https://www.7-zip.org/download.html';
-const DOWNLOAD_BASE_URL = 'https://www.7-zip.org/a/';
+const DOWNLOAD_BASE_URL = 'https://www.7-zip.org/';
 
 /**
  * Optional full 7-Zip CLI support. The bundled `7za` (via 7zip-bin)
@@ -35,7 +36,8 @@ export class SevenZipService {
   }
 
   static parseVersion(output: string): string | null {
-    const match = output.match(/7-Zip\s+(\d+(?:\.\d+)+)/i);
+    // Handles both "7-Zip 26.06 (x64)" (full) and "7-Zip (a) 26.06" (7za).
+    const match = output.match(/7-Zip(?:\s*\([^)]*\))?\s+(\d+(?:\.\d+)+)/i);
     return match ? match[1] : null;
   }
 
@@ -79,7 +81,13 @@ export class SevenZipService {
     return status;
   }
 
-  /** Resolve the current official archive URL for this platform from 7-zip.org. */
+  /**
+   * Resolve the current official archive URL for this platform from
+   * 7-zip.org. The download page links release assets in two shapes:
+   * absolute GitHub release URLs (current) and legacy `a/<file>`
+   * relative paths — match on the file basename of every href and
+   * take the first hit in document order (newest section first).
+   */
   private async resolveDownloadUrl(): Promise<string> {
     const res = await fetch(DOWNLOAD_PAGE_URL, {
       signal: AbortSignal.timeout(30_000),
@@ -87,23 +95,43 @@ export class SevenZipService {
     });
     if (!res.ok) throw new Error(`7-Zip download page request failed (HTTP ${res.status})`);
     const html = await res.text();
-    const hrefs = [...html.matchAll(/href="(7z[^"]+)"/gi)].map((m) => m[1]);
-    const pick = (pattern: RegExp): string | undefined => hrefs.find((h) => pattern.test(h));
+    const hrefs = [...html.matchAll(/href="([^"]+)"/gi)].map((m) => m[1]);
+    const pick = (pattern: RegExp): string | undefined =>
+      hrefs.find((h) => pattern.test(h.split('/').pop() || ''));
 
-    let file: string | undefined;
+    let href: string | undefined;
     if (process.platform === 'win32') {
-      file = pick(/^7z\d+-extra\.7z$/i);
+      // The Windows extra archive ships only the limited 7za; the full
+      // 7z.exe + 7z.dll (RAR decoding) live in the NSIS installer,
+      // which the bundled 7za can unpack. Prefer the installer.
+      href =
+        process.arch === 'arm64'
+          ? pick(/^7z\d+-arm64\.exe$/i)
+          : pick(/^7z\d+-x64\.exe$/i);
+      href ??= pick(/^7z\d+-extra\.7z$/i);
     } else if (process.platform === 'darwin') {
-      file = pick(/^7z\d+-mac\.tar\.xz$/i) ?? pick(/^7z\d+-mac\.7z$/i);
+      href = pick(/^7z\d+-mac\.tar\.xz$/i) ?? pick(/^7z\d+-mac\.7z$/i);
     } else if (process.arch === 'arm64') {
-      file = pick(/^7z\d+-linux-arm64\.tar\.xz$/i);
+      href = pick(/^7z\d+-linux-arm64\.tar\.xz$/i);
     } else {
-      file = pick(/^7z\d+-linux-x64\.tar\.xz$/i);
+      href = pick(/^7z\d+-linux-x64\.tar\.xz$/i);
     }
-    if (!file) {
+    if (!href) {
       throw new Error('No suitable official 7-Zip console archive found for this platform on 7-zip.org');
     }
-    return `${DOWNLOAD_BASE_URL}${file}`;
+    return href.startsWith('http') ? href : new URL(href, DOWNLOAD_BASE_URL).toString();
+  }
+
+  /**
+   * Locate the FULL 7-Zip binary inside the extracted archive. The
+   * Windows extra archive ships the limited `7za.exe` at its root
+   * plus the full `7z.exe` under `x64/` (and `arm64/`) — prefer the
+   * full binary by name before accepting any `7za` fallback.
+   */
+  private async findConsoleBinary(extractDir: string): Promise<string | null> {
+    const full = await findBinaryFile(extractDir, ['7z.exe', '7zz', '7zz.exe', '7z']);
+    if (full) return full;
+    return findBinaryFile(extractDir, ['7za.exe', '7za']);
   }
 
   async downloadManaged(): Promise<SevenZipStatus> {
@@ -127,16 +155,39 @@ export class SevenZipService {
         });
 
         this.emit('extract', 0, null);
-        // Bootstrap extraction uses system tar (bsdtar reads the Windows
-        // .7z extra archive); the managed binary is preferred afterwards.
-        await extractArchive(archivePath, extractDir);
+        if (process.platform === 'win32' && archivePath.toLowerCase().endsWith('.exe')) {
+          // NSIS installer: unpack with the bundled 7za (no extraction
+          // recursion issue — the bundled binary is already present).
+          await fsp.mkdir(extractDir, { recursive: true });
+          const bundled7za = sevenBin.path7za.replace('app.asar', 'app.asar.unpacked');
+          const res = await runCommand(bundled7za, ['x', archivePath, `-o${extractDir}`, '-y'], {
+            timeoutMs: 300_000,
+          });
+          if (res.code !== 0) {
+            throw new Error(
+              `Bundled 7za failed to unpack the 7-Zip installer (exit ${res.code}): ${(res.stderr || res.stdout).trim().slice(0, 300)}`
+            );
+          }
+        } else {
+          // Bootstrap extraction uses system tar (bsdtar reads .7z);
+          // the managed binary is preferred afterwards.
+          await extractArchive(archivePath, extractDir);
+        }
 
-        const found = await findBinaryFile(extractDir, ['7z.exe', '7zz', '7zz.exe', '7z', '7za', '7za.exe']);
+        const found = await this.findConsoleBinary(extractDir);
         if (!found) throw new Error('Downloaded 7-Zip archive did not contain a console binary');
 
         const destDir = path.dirname(this.managedBinPath);
         await fsp.mkdir(destDir, { recursive: true });
         await fsp.copyFile(found, this.managedBinPath);
+        // The full Windows 7z.exe loads its codec DLLs from its own
+        // directory — copy any companions shipped alongside it.
+        for (const dll of ['7z.dll', '7zxa.dll']) {
+          const sibling = path.join(path.dirname(found), dll);
+          if (await pathExists(sibling)) {
+            await fsp.copyFile(sibling, path.join(destDir, dll)).catch(() => {});
+          }
+        }
         if (process.platform !== 'win32') {
           await fsp.chmod(this.managedBinPath, 0o755).catch(() => {});
         }

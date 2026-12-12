@@ -4,6 +4,11 @@ All notable changes to **LewdZone Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-12
+
+### Fixed
+- **7-Zip download (Settings → Optional Tools):** the download-page resolver matched only bare `7z…` hrefs, but 7-zip.org now links GitHub release assets (plus legacy `a/…` paths), so no archive was ever found. The resolver now matches by file basename across all hrefs and resolves relative links correctly. Extraction also now prefers the full `7z.exe` over the limited `7za.exe`, so the managed download actually provides the full format range including RAR. On Windows the managed download now fetches the official NSIS installer and unpacks it with the bundled `7za` (the portable extra archive contains only limited `7za` binaries), installing `7z.exe` together with its codec DLLs.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added
