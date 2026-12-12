@@ -2,13 +2,13 @@
   "name": "lz-launcher",
   "version": "0.6.1",
   "description": "Clean desktop storefront, download manager, and game library launcher for LewdZone",
-  "homepage": "https://lewdzone-launcher.helix-origin.club/",
+  "homepage": "https://lz-launcher.helix-origin.club/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/HELIX-Origin-Dev/lewdzone-launcher.git"
+    "url": "https://github.com/HELIX-Origin-Dev/lz-launcher.git"
   },
   "bugs": {
-    "url": "https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues"
+    "url": "https://github.com/HELIX-Origin-Dev/lz-launcher/issues"
   },
   "author": "HELIX Origin",
   "main": "dist-electron/electron/main.js",
@@ -75,7 +75,7 @@
       {
         "provider": "github",
         "owner": "HELIX-Origin-Dev",
-        "repo": "lewdzone-launcher"
+        "repo": "lz-launcher"
       }
     ],
     "files": [

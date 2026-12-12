@@ -5,9 +5,9 @@
 # LZ Launcher
 
 <p>
-  <a href="https://github.com/HELIX-Origin-Dev/lewdzone-launcher/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lewdzone-launcher/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
-  <a href="https://lewdzone-launcher.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lewdzone-launcher/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases"><img src="https://img.shields.io/github/v/release/HELIX-Origin-Dev/lewdzone-launcher?display_name=tag&amp;label=Release&amp;style=plastic&amp;labelColor=090b12&amp;color=f43f5e" alt="Release" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/lz-launcher/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lz-launcher/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
+  <a href="https://lz-launcher.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lz-launcher/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/lz-launcher/releases"><img src="https://img.shields.io/github/v/release/HELIX-Origin-Dev/lz-launcher?display_name=tag&amp;label=Release&amp;style=plastic&amp;labelColor=090b12&amp;color=f43f5e" alt="Release" height="22" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
   <a href="https://discord.com/invite/yWuYPHM"><img src="https://img.shields.io/badge/LewdZone%20Discord-Community-5865F2?style=plastic&amp;labelColor=090b12&amp;logo=discord&amp;logoColor=white" alt="LewdZone Official Discord" height="22" /></a>
 </p>
@@ -37,7 +37,7 @@ A clean, modern desktop game storefront, multi-host download manager, and game l
 Built with a **fully modular** codebase and **Modular SCSS** (`*.module.scss` + shared `_tokens.scss` / `_mixins.scss`):
 
 ```text
-lewdzone-launcher/
+lz-launcher/
 ├── scripts/                  # Modular ESM (.mjs) build, dev, check, setup & clean scripts (+ _common.mjs)
 ├── shared/                   # Shared TypeScript models, host registry, tags, formatters
 ├── electron/
@@ -93,7 +93,7 @@ npm run clean::dist             # Clean dist/, dist-electron/, release/
 
 ## Documentation
 
-Full modular **User Guide** and **Developer Guide** documentation lives in [`docs/`](./docs/) and publishes via mdBook to **[lewdzone-launcher.helix-origin.club](https://lewdzone-launcher.helix-origin.club/)**.
+Full modular **User Guide** and **Developer Guide** documentation lives in [`docs/`](./docs/) and publishes via mdBook to **[lz-launcher.helix-origin.club](https://lz-launcher.helix-origin.club/)**.
 
 ## Community & Disclaimer
 
@@ -103,4 +103,4 @@ This is an independent, open-source third-party desktop client built to provide 
   <a href="https://discord.com/invite/yWuYPHM"><img src="https://img.shields.io/badge/Join%20LewdZone%20Discord-Official%20Server-5865F2?style=plastic&amp;labelColor=090b12&amp;logo=discord&amp;logoColor=white" alt="Join Official LewdZone Discord" height="22" /></a>
 </p>
 
-> **Support Notice:** We are not associated with LewdZone at all, and **no support for LewdZone Launcher will be provided in the official LewdZone Discord without their direct consent**. The invite link above is included solely because this project provides a launcher for their service. For launcher bugs, questions, or feature requests, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues/new/choose).
+> **Support Notice:** We are not associated with LewdZone at all, and **no support for LewdZone Launcher will be provided in the official LewdZone Discord without their direct consent**. The invite link above is included solely because this project provides a launcher for their service. For launcher bugs, questions, or feature requests, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose).

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectRun, IS_WIN, log, ROOT_DIR, runScript } from '../_common.mjs';
 
-const SOURCE_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lewdzone-launcher-master.png');
+const SOURCE_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lz-launcher-master.png');
 const OUT_DIR = path.join(ROOT_DIR, 'build', 'installer');
 
 export function generateInstallerArtwork() {
@@ -116,7 +116,7 @@ try {
   $gd.DrawLine($arrowPen, 232, 190, 308, 190)
   $arrowPen.Dispose()
 
-  $gd.DrawString('HELIX Origin  •  lewdzone-launcher.helix-origin.club', $subFont, $mutedBrush, (New-Object System.Drawing.RectangleF(0, 336, 540, 22)), $sf)
+  $gd.DrawString('HELIX Origin  •  lz-launcher.helix-origin.club', $subFont, $mutedBrush, (New-Object System.Drawing.RectangleF(0, 336, 540, 22)), $sf)
 
   $dmg.Save('${dmgBgPath.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
   $gd.Dispose(); $dmg.Dispose()

@@ -7,7 +7,7 @@ LewdZone Launcher is structured around **strict modularity** and **single-source
 ## Repository Layout
 
 ```text
-lewdzone-launcher/
+lz-launcher/
 ├── shared/                      # Runtime-agnostic TypeScript modules (Electron main + renderer)
 │   ├── types.ts                 # Canonical domain types + LewdZoneAPI contract
 │   ├── lewdzoneParser.ts        # Cheerio HTML parsers (Home, Catalog, GameDetail, Tags, XSS sanitization)

@@ -39,7 +39,7 @@ Triggered on `v*` tag pushes or manual `workflow_dispatch`:
 Triggered on pushes touching `docs/**`, `book.toml`, or `.github/workflows/pages.yml` (plus `workflow_dispatch`):
 - Caches `mdbook` and `mdbook-mermaid` binaries.
 - Runs `mdbook-mermaid install .` and `mdbook build`.
-- Deploys `book/` via GitHub Actions Pages (`actions/configure-pages@v5`, `actions/upload-pages-artifact@v3`, `actions/deploy-pages@v4`) using `PAT_TOKEN` and OIDC permissions to `https://lewdzone-launcher.helix-origin.club/`.
+- Deploys `book/` via GitHub Actions Pages (`actions/configure-pages@v5`, `actions/upload-pages-artifact@v3`, `actions/deploy-pages@v4`) using `PAT_TOKEN` and OIDC permissions to `https://lz-launcher.helix-origin.club/`.
 
 ---
 

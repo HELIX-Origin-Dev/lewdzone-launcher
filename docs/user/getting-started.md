@@ -16,7 +16,7 @@ LewdZone Launcher works out of the box with **no account or sign-in required**. 
 
 ## Installing the App
 
-Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases) page.
+Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/lz-launcher/releases) page.
 
 ### Windows
 - **NSIS Installer (Recommended)**: Run `LewdZone Launcher Setup.exe`. The installer installs cleanly into your per-user local directory without requiring Administrator elevation and creates Start Menu and optional Desktop shortcuts.
@@ -27,7 +27,7 @@ Download the latest release package for your platform from the [GitHub Releases]
 
 ### Linux
 - **AppImage**: Mark executable (`chmod +x LewdZone-Launcher-*.AppImage`) and run directly.
-- **Debian / Ubuntu (`.deb`)**: Install with `sudo apt install ./lewdzone-launcher_*.deb`.
+- **Debian / Ubuntu (`.deb`)**: Install with `sudo apt install ./LZ-Launcher-*-linux-*.deb`.
 
 ---
 
@@ -39,7 +39,7 @@ LewdZone Launcher strictly follows each operating system's standard application 
 | --- | --- | --- |
 | **Windows** | `%APPDATA%\LewdZone Launcher\` | `%LOCALAPPDATA%\LewdZone Launcher\{Games,Downloads,Cache,Backups}` |
 | **macOS** | `~/Library/Application Support/LewdZone Launcher/` | `~/Library/Application Support/LewdZone Launcher/Games` & `~/Library/Caches/LewdZone Launcher/` |
-| **Linux (XDG)** | `$XDG_CONFIG_HOME/lewdzone-launcher/` | `$XDG_DATA_HOME/lewdzone-launcher/` & `$XDG_CACHE_HOME/lewdzone-launcher/` |
+| **Linux (XDG)** | `$XDG_CONFIG_HOME/lz-launcher/` | `$XDG_DATA_HOME/lz-launcher/` & `$XDG_CACHE_HOME/lz-launcher/` |
 
 > **Tip**: You can customize both the **Library Directory** and **Downloads Directory** at any time from **Settings → Storage & Paths** on desktop.
 

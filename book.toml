@@ -15,11 +15,11 @@ command = "mdbook-mermaid"
 [output.html]
 default-theme = "rust"
 preferred-dark-theme = "navy"
-git-repository-url = "https://github.com/HELIX-Origin-Dev/lewdzone-launcher"
+git-repository-url = "https://github.com/HELIX-Origin-Dev/lz-launcher"
 git-repository-icon = "fa-github"
-edit-url-template = "https://github.com/HELIX-Origin-Dev/lewdzone-launcher/edit/main/{path}"
+edit-url-template = "https://github.com/HELIX-Origin-Dev/lz-launcher/edit/main/{path}"
 site-url = "/"
-cname = "lewdzone-launcher.helix-origin.club"
+cname = "lz-launcher.helix-origin.club"
 additional-css = ["docs/css/custom.css"]
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
 no-section-label = false

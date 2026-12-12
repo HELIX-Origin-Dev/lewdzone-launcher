@@ -23,11 +23,11 @@ The master icon is custom-drawn in code (geometric LZ monogram on the org-standa
 
 | File | Format / Sizes | Best Used For |
 | --- | --- | --- |
-| `logo/lewdzone-launcher-logo.svg` | Scalable vector SVG (custom-drawn LZ monogram, `1024x1024` viewBox) | Web headers, docs favicons, embeds |
-| `logo/lewdzone-launcher-master.png` | Lossless PNG (`1024x1024`, dark card) | High-DPI press & showcase assets |
-| `logo/lewdzone-launcher-mark-transparent.png` | Lossless PNG (`1024x1024`, transparent LZ mark only) | Overlays, compositing, watermarks |
-| `logo/lewdzone-launcher.ico` & `logo/favicon.ico` | Multi-frame ICO (`16`–`256` px) | Windows shortcuts, browser favicons |
-| `logo/png/lewdzone-launcher-{N}x{N}.png` | `16`, `24`, `32`, `48`, `64`, `128`, `180`, `192`, `256`, `512`, `1024` px | App icons, Apple touch icons, web manifests |
+| `logo/lz-launcher-logo.svg` | Scalable vector SVG (custom-drawn LZ monogram, `1024x1024` viewBox) | Web headers, docs favicons, embeds |
+| `logo/lz-launcher-master.png` | Lossless PNG (`1024x1024`, dark card) | High-DPI press & showcase assets |
+| `logo/lz-launcher-mark-transparent.png` | Lossless PNG (`1024x1024`, transparent LZ mark only) | Overlays, compositing, watermarks |
+| `logo/lz-launcher.ico` & `logo/favicon.ico` | Multi-frame ICO (`16`–`256` px) | Windows shortcuts, browser favicons |
+| `logo/png/lz-launcher-{N}x{N}.png` | `16`, `24`, `32`, `48`, `64`, `128`, `180`, `192`, `256`, `512`, `1024` px | App icons, Apple touch icons, web manifests |
 
 ### 2. Platform Banners (`banners/`)
 

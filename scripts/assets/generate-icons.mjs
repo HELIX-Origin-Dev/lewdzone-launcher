@@ -12,8 +12,8 @@ const BRAND_LOGO_PNG_DIR = path.join(BRAND_LOGO_DIR, 'png');
 const BRAND_SOCIAL_DIR = path.join(ROOT_DIR, '.github', 'branding', 'social');
 
 const SOURCE_SVG = path.join(BUILD_ICONS_DIR, 'icon.svg');
-const MASTER_PNG = path.join(BRAND_LOGO_DIR, 'lewdzone-launcher-master.png');
-const TRANSPARENT_MARK_PNG = path.join(BRAND_LOGO_DIR, 'lewdzone-launcher-mark-transparent.png');
+const MASTER_PNG = path.join(BRAND_LOGO_DIR, 'lz-launcher-master.png');
+const TRANSPARENT_MARK_PNG = path.join(BRAND_LOGO_DIR, 'lz-launcher-mark-transparent.png');
 
 const ALL_SIZES = [16, 24, 32, 48, 64, 72, 96, 128, 144, 180, 192, 256, 384, 512, 1024];
 const BRAND_PNG_SIZES = [16, 24, 32, 48, 64, 128, 180, 192, 256, 512, 1024];
@@ -243,8 +243,8 @@ runScript('Assets :: Generate Branding Icons', async () => {
   }
 
   fs.writeFileSync(SOURCE_SVG, BRAND_SVG, 'utf8');
-  fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'lewdzone-launcher-logo.svg'), BRAND_SVG, 'utf8');
-  log.ok('Wrote SVG logos (build/icons/icon.svg + .github/branding/logo/lewdzone-launcher-logo.svg)');
+  fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'lz-launcher-logo.svg'), BRAND_SVG, 'utf8');
+  log.ok('Wrote SVG logos (build/icons/icon.svg + .github/branding/logo/lz-launcher-logo.svg)');
 
   if (IS_WIN) {
     generateMasterAndSizesWindows(PNG_OUT_DIR, MASTER_PNG, TRANSPARENT_MARK_PNG, ALL_SIZES);
@@ -265,7 +265,7 @@ runScript('Assets :: Generate Branding Icons', async () => {
   }));
   const icoBuf = buildIcoBuffer(icoFrames);
   fs.writeFileSync(path.join(BUILD_ICONS_DIR, 'icon.ico'), icoBuf);
-  fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'lewdzone-launcher.ico'), icoBuf);
+  fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'lz-launcher.ico'), icoBuf);
   fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'favicon.ico'), icoBuf);
   log.ok(`Wrote ICO containers (${(icoBuf.length / 1024).toFixed(1)} KB)`);
 
@@ -281,7 +281,7 @@ runScript('Assets :: Generate Branding Icons', async () => {
   for (const s of BRAND_PNG_SIZES) {
     fs.copyFileSync(
       path.join(PNG_OUT_DIR, `${s}x${s}.png`),
-      path.join(BRAND_LOGO_PNG_DIR, `lewdzone-launcher-${s}x${s}.png`)
+      path.join(BRAND_LOGO_PNG_DIR, `lz-launcher-${s}x${s}.png`)
     );
   }
   fs.copyFileSync(path.join(PNG_OUT_DIR, '512x512.png'), path.join(BRAND_SOCIAL_DIR, 'avatar-512x512.png'));
