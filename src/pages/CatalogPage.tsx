@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, RefreshCw, SearchX } from 'lucide-react';
 import type { CatalogResult } from '@shared/types';
 import { useLauncher } from '@/context/LauncherContext';
+import { useRouteScrollRestoration } from '@/components/useRouteScrollRestoration';
 import { FilterBar } from '@/components/FilterBar';
 import { GameCard } from '@/components/GameCard';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +15,8 @@ export const CatalogPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const isList = settings?.viewMode === 'list';
+
+  useRouteScrollRestoration(result !== null && !loading);
 
   const fetchPage = async () => {
     setLoading(true);

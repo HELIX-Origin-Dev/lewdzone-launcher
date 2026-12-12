@@ -2,7 +2,6 @@ import React from 'react';
 import { LauncherProvider, useLauncher } from '@/context/LauncherContext';
 import { TitleBar } from '@/components/TitleBar';
 import { Sidebar } from '@/components/Sidebar';
-import { DiscoverPage } from '@/pages/DiscoverPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { CatalogPage } from '@/pages/CatalogPage';
 import { CommunityPage } from '@/pages/CommunityPage';
@@ -16,30 +15,32 @@ import { PrivacyLockOverlay } from '@/components/PrivacyLockOverlay';
 import styles from './App.module.scss';
 
 const AppShell: React.FC = () => {
-  const { view, selectedSlug, locked, unlockApp, toasts, dismissToast } = useLauncher();
+  const { view, selectedSlug, locked, unlockApp, toasts, dismissToast, routeUid } = useLauncher();
 
+  // Discover is consolidated into the Dashboard (hero + rails merged);
+  // the legacy 'discover' view now lands on the dashboard.
   const renderPage = () => {
     switch (view) {
       case 'dashboard':
-        return <DashboardPage />;
+        return <DashboardPage key={routeUid} />;
       case 'discover':
-        return <DiscoverPage />;
+        return <DashboardPage key={routeUid} />;
       case 'catalog':
-        return <CatalogPage />;
+        return <CatalogPage key={routeUid} />;
       case 'community':
-        return <CommunityPage />;
+        return <CommunityPage key={routeUid} />;
       case 'detail':
-        return selectedSlug ? <GameDetailPage slug={selectedSlug} /> : <DiscoverPage />;
+        return selectedSlug ? <GameDetailPage key={routeUid} slug={selectedSlug} /> : <DashboardPage key={routeUid} />;
       case 'library':
-        return <LibraryPage />;
+        return <LibraryPage key={routeUid} />;
       case 'downloads':
-        return <DownloadsPage />;
+        return <DownloadsPage key={routeUid} />;
       case 'requests':
-        return <RequestsPage />;
+        return <RequestsPage key={routeUid} />;
       case 'profile':
-        return <ProfilePage />;
+        return <ProfilePage key={routeUid} />;
       case 'settings':
-        return <SettingsPage />;
+        return <SettingsPage key={routeUid} />;
     }
   };
 
@@ -48,7 +49,7 @@ const AppShell: React.FC = () => {
       <TitleBar />
       <div className={styles.workspace}>
         <Sidebar />
-        <main className={styles.main}>{renderPage()}</main>
+        <main id="lz-scroll" className={styles.main}>{renderPage()}</main>
       </div>
 
       {locked && <PrivacyLockOverlay onUnlocked={unlockApp} />}

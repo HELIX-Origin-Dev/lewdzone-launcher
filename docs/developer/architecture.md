@@ -25,7 +25,7 @@ lz-launcher/
 │   ├── context/                 # LauncherContext global state & IPC subscriptions
 │   ├── styles/                  # _tokens.scss, _mixins.scss, _reset.scss, global.scss
 │   ├── components/              # Shared UI primitives (ui/*) + layout/feature components
-│   └── pages/                   # Discover, Catalog, GameDetail, Library, Downloads, Settings
+│   └── pages/                   # Dashboard, Catalog, GameDetail, Library, Downloads, Settings
 ├── build/                       # Tracked app icons (build/icons/) & macOS entitlements.mac.plist
 ├── scripts/                     # Modular ESM automation scripts (.mjs) + scripts/_common.mjs
 ├── docs/                        # mdBook documentation (user/*, developer/*, css/custom.css)

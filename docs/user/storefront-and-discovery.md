@@ -18,16 +18,16 @@ Feeds are cached (10–60 minutes depending on volatility) and can be refreshed 
 
 ---
 
-## Discover Home
+## Dashboard Home
 
-The **Discover** view surfaces curated shelves updated live from LewdZone:
+The **Dashboard** (the app's home view, formerly split across Dashboard + Discover) surfaces curated shelves updated live from LewdZone alongside your library stats, Continue Playing, and active downloads:
 
 - **Featured Showcase**: Highlighted games with cover art, version badge, engine tag, and quick open.
 - **Popular**: Most-played and highest-traffic releases.
 - **Recently Updated**: Active titles with freshly pushed builds.
 - **New Releases**: Newly listed games added to the catalog.
 
-Results are cached briefly in memory so switching back to **Discover** is instantaneous; use the refresh button whenever you want fresh data immediately.
+Results are cached in memory and persisted (encrypted) to disk so switching back to the **Dashboard** is instantaneous, including after a restart; use the refresh button whenever you want fresh data immediately. Pressing Back from a game restores your exact catalog page, sort, and scroll position.
 
 ---
 

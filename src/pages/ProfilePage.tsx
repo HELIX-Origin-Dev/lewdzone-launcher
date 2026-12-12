@@ -83,11 +83,25 @@ export const ProfilePage: React.FC = () => {
     refreshAuth,
     settings,
     notify,
+    routeUid,
+    getViewState,
+    setViewState,
   } = useLauncher();
   const blur = Boolean(settings?.sfwBlurCovers);
 
-  const [tab, setTab] = useState<ProfileTab>('favorites');
-  const [selectedList, setSelectedList] = useState<ProfileListItem | null>(null);
+  const saved = getViewState(routeUid);
+  const [tab, setTab] = useState<ProfileTab>(
+    saved.profileTab === 'history' || saved.profileTab === 'lists' || saved.profileTab === 'notifications'
+      ? saved.profileTab
+      : 'favorites'
+  );
+  const [selectedList, setSelectedList] = useState<ProfileListItem | null>(
+    (saved.selectedList as ProfileListItem | null) || null
+  );
+
+  useEffect(() => {
+    setViewState({ profileTab: tab, selectedList });
+  }, [tab, selectedList, setViewState]);
   const [games, setGames] = useState<GameSummary[]>([]);
   const [profileLists, setProfileLists] = useState<ProfileListItem[]>([]);
   const [notifications, setNotifications] = useState<LewdZoneNotification[]>([]);

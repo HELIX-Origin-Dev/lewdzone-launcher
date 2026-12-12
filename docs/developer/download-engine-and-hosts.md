@@ -65,7 +65,7 @@ export interface HostMeta {
 
 1. **Pre-Download Screening (`httpUtils.ts`)**: `assertSafeDownloadArtifact()` blocks unexpected standalone dangerous extensions (`.msi`, `.scr`, `.vbs`, `.bat`, `.ps1`, `.iso`, `.lnk`) and rejects suspiciously tiny `.exe` decoys when the game's expected size indicates a full archive.
 2. **Archive Extraction (`extractor.ts`)**:
-   - Uses bundled `7zip-bin` (`7za`) unpacked via `asarUnpack`.
+   - Prefers a full 7-Zip binary (app-managed download from 7-zip.org via Settings → Optional Tools, or a system `7z`/`7zz`) for the full format range including RAR; falls back to bundled `7zip-bin` (`7za`) unpacked via `asarUnpack`.
    - Lists archive contents before extracting to reject path traversal (`../`) and dangerous symlinks (Anti Zip-Slip).
    - Preserves `.apk`, `.dmg`, and `.AppImage` files intact rather than unpacking them.
    - Applies `chmod 0755` to extracted Linux/macOS executables automatically.

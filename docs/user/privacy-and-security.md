@@ -18,7 +18,7 @@ Every network session in the desktop app is protected by **AdShield**:
 ## Privacy Controls
 
 ### SFW Cover Blur
-Toggle **Blur On / Off** directly from the top bar (or **Settings → Privacy**) to blur all cover images across Dashboard, Discover, Catalog, Community, Detail, Profile, and Library—ideal for shared spaces or screen sharing.
+Toggle **Blur On / Off** directly from the top bar (or **Settings → Privacy**) to blur all cover images across Dashboard, Catalog, Community, Detail, Profile, and Library—ideal for shared spaces or screen sharing.
 
 ### Launch Privacy PIN Lock
 1. Open **Settings → Privacy & Security → Launch Privacy PIN**.
@@ -73,5 +73,5 @@ Session-token security notes:
 ## Download & Archive Safety Guarantees
 
 - **High-Risk Artifact Screening**: Blocks unexpected standalone `.msi`, `.scr`, `.vbs`, `.bat`, `.ps1`, `.iso`, and `.lnk` payloads and flags suspiciously tiny `.exe` decoys when a large game archive is expected.
-- **Anti Zip-Slip Extraction**: Every archive entry extracted by `7za` is verified to stay strictly inside the target game directory, and unsafe archive symlinks are rejected.
+- **Anti Zip-Slip Extraction**: Every archive entry extracted by the 7-Zip extractor (full `7z` preferred, bundled `7za` fallback) is verified to stay strictly inside the target game directory, and unsafe archive symlinks are rejected.
 - **No Auto-Execution**: Games are never executed automatically after download or extraction.

@@ -25,7 +25,7 @@ flowchart LR
     Bridge -->|"Desktop (Win / macOS / Linux)"| Electron["Electron Main + Preload (Sandboxed)"]
     Electron --> Shared["Shared Core (lewdzoneParser, transfer, hosts, tags)"]
     Electron --> AdShield["AdShield (EasyList + Custom Rules)"]
-    Electron --> DL["Two-Tier Download Engine + 7za"]
+    Electron --> DL["Two-Tier Download Engine + 7-Zip"]
     Shared --> LZ["LewdZone.com Catalog & /go/api.php"]
     DL --> Hosts["External Cloud Hosts (Tier 1 & Tier 2)"]
 ```
@@ -58,7 +58,7 @@ flowchart LR
 - **[System Architecture](./developer/architecture.md)** — Module boundaries, `shared/` core, `window.lz` IPC contract, and React context state.
 - **[Local Setup & Modular Scripts](./developer/setup-and-scripts.md)** — Environment setup, `scripts/_common.mjs`, and `primary::secondary::trinary` commands.
 - **[Scraping & Transfer Protocol](./developer/scraping-and-transfer-protocol.md)** — `lewdzoneParser.ts`, `/go/#t=v1` decoding, `/go/api.php` state machine, and XSS sanitization.
-- **[Download Engine & Host Resolvers](./developer/download-engine-and-hosts.md)** — Extending Tier 1 & Tier 2 resolvers, throttling, queue scheduling, and `7za` extraction.
+- **[Download Engine & Host Resolvers](./developer/download-engine-and-hosts.md)** — Extending Tier 1 & Tier 2 resolvers, throttling, queue scheduling, and 7-Zip extraction.
 - **[UI Architecture & Modular SCSS](./developer/ui-and-modular-scss.md)** — SCSS partials, live CSS variable theming, shared UI primitives, and responsive breakpoints.
 - **[Cross-OS Security, Signing & Release CI](./developer/security-and-ci-release.md)** — Electron sandboxing, macOS entitlements, Windows Authenticode signing, and GitHub Actions workflows.
 

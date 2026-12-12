@@ -4,6 +4,17 @@ All notable changes to **LewdZone Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-12
+
+### Added
+- **Full 7-Zip extraction support:** Settings → Optional Tools can detect a system full `7z` or download the official portable build into the app cache. Extraction now prefers the full binary (managed download, then system install) over the bundled `7za` fallback, enabling RAR archives and the full format range. The bundled `7za` remains the automatic fallback.
+- **Back Navigation Restoration:** Opening a game and pressing Back now restores the exact catalog page/sort/scroll position, and Profile/Community member lists reopen at the same list, page, sort, and selected game instead of dropping to the section root.
+- **Dashboard enhancements:** Featured Spotlight hero and New Releases rail merged in from the former Discover page, plus Library Storage and Store Cache stat cards and a live Active Downloads panel with progress.
+
+### Changed
+- **Storefront cache hardening:** the in-memory cache is now LRU-capped (300 entries, access-order eviction), disk persistence (encrypted format v3) carries separate memory/disk TTLs per resource (longer-lived detail/tags/stats/A–Z entries survive restarts; signed-URL detail data stays capped at 1h on disk), and persisted entries are kept by most-recent use. Older v2 cache files are discarded and rebuilt.
+- **Discover page consolidated into Dashboard:** the separate Discover view is removed from navigation (legacy `discover` navigation lands on the Dashboard, which now carries its hero spotlight, Popular, Recently Updated, and New Releases rails).
+
 ## [0.6.1] - 2026-12-11
 
 ### Changed

@@ -26,6 +26,8 @@ import { installApkViaAdb, listAdbDevices } from './services/androidBridge';
 import {
   clearGameCommentsCache,
   clearStoreCache,
+  getStoreCacheStats,
+  hydrateStoreCache,
   getCatalog,
   getDynamicCatalogTags,
   getGameComments,
@@ -128,6 +130,7 @@ import {
   deleteCollection,
   flushStore,
   getCollections,
+  getStandardAppDirs,
   getLibraryGame,
   getLibraryGames,
   getSettings,
@@ -143,8 +146,10 @@ import {
   verifyPrivacyPin,
   waitForStoreReady,
 } from './services/store';
+import { SevenZipService } from './services/sevenZipService';
 
 let mainWindow: BrowserWindow | null = null;
+let sevenZipService: SevenZipService | null = null;
 let appTray: Tray | null = null;
 let isQuitting = false;
 app.setName('LZ Launcher');
@@ -178,6 +183,15 @@ function broadcast(channel: string, payload: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(channel, payload);
   }
+}
+
+function getSevenZipService(): SevenZipService {
+  if (!sevenZipService) {
+    sevenZipService = new SevenZipService(getStandardAppDirs().cacheDir, (progress) =>
+      broadcast('sevenzip:progress', progress)
+    );
+  }
+  return sevenZipService;
 }
 
 async function resolveAppIconPath(): Promise<string | undefined> {
@@ -447,6 +461,12 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle('store:getListGames', (_e, listRef?: string) => getListGames(String(listRef || '')));
   ipcMain.handle('store:clearCache', () => clearStoreCache());
+  ipcMain.handle('store:getCacheStats', async () => {
+    await hydrateStoreCache().catch(() => {});
+    return getStoreCacheStats();
+  });
+  ipcMain.handle('sevenzip:getStatus', () => getSevenZipService().getStatus());
+  ipcMain.handle('sevenzip:download', () => getSevenZipService().downloadManaged());
 
   // LewdZone Per-User Profile & Auth
   ipcMain.handle('auth:getState', () => getAuthState());

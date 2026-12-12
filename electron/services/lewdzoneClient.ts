@@ -42,22 +42,58 @@ import { getStandardAppDirs } from './store';
 
 interface CacheEntry<T> {
   data: T;
+  /** In-memory expiry (absolute). */
   expiresAt: number;
+  /** Disk expiry (absolute) — may outlive the memory window. */
+  diskExpiresAt: number;
+  memoryTtlMs: number;
+  /** Monotonic access counter for LRU ordering (timestamps tie within a ms). */
+  accessSeq: number;
 }
+
+const MAX_MEMORY_CACHE_ENTRIES = 300;
 
 class TtlCache {
   private map = new Map<string, CacheEntry<unknown>>();
+  private seqCounter = 0;
   get<T>(key: string): T | null {
     const entry = this.map.get(key);
     if (!entry) return null;
-    if (Date.now() > entry.expiresAt) {
+    const now = Date.now();
+    if (now > entry.diskExpiresAt) {
       this.map.delete(key);
       return null;
     }
+    entry.accessSeq = ++this.seqCounter;
+    if (now > entry.expiresAt) {
+      // Memory window lapsed but the disk window is still valid: promote.
+      entry.expiresAt = Math.min(entry.diskExpiresAt, now + entry.memoryTtlMs);
+    }
     return entry.data as T;
   }
-  set<T>(key: string, data: T, ttlMs: number): void {
-    this.map.set(key, { data, expiresAt: Date.now() + ttlMs });
+  set<T>(key: string, data: T, ttlMs: number, diskTtlMs: number = ttlMs): void {
+    const now = Date.now();
+    this.map.set(key, {
+      data,
+      expiresAt: now + ttlMs,
+      diskExpiresAt: now + Math.max(diskTtlMs, ttlMs),
+      memoryTtlMs: ttlMs,
+      accessSeq: ++this.seqCounter,
+    });
+    this.evictToCap();
+  }
+  /** Insert a hydrated entry preserving its absolute expiries. */
+  setHydrated(key: string, entry: CacheEntry<unknown>): void {
+    this.map.set(key, { ...entry, accessSeq: ++this.seqCounter });
+    this.evictToCap();
+  }
+  private evictToCap(): void {
+    if (this.map.size <= MAX_MEMORY_CACHE_ENTRIES) return;
+    const sorted = [...this.map.entries()].sort((a, b) => a[1].accessSeq - b[1].accessSeq);
+    for (const [key] of sorted) {
+      if (this.map.size <= MAX_MEMORY_CACHE_ENTRIES) break;
+      this.map.delete(key);
+    }
   }
   delete(key: string): void {
     this.map.delete(key);
@@ -68,13 +104,25 @@ class TtlCache {
   snapshot(): Array<[string, CacheEntry<unknown>]> {
     return [...this.map.entries()];
   }
+  stats(): { entries: number; bytes: number } {
+    let bytes = 0;
+    for (const entry of this.map.values()) {
+      try {
+        bytes += JSON.stringify(entry.data).length;
+      } catch {
+        bytes += 1024;
+      }
+    }
+    return { entries: this.map.size, bytes };
+  }
 }
 
 const cache = new TtlCache();
 
 const DISK_CACHE_FILE = 'storefront-cache.json';
-// v2 = encrypted payload (v1 was plaintext JSON and is discarded on sight).
-const DISK_CACHE_VERSION = 2;
+// v3 = encrypted payload with separate memory/disk expiries + access order.
+// v2 (single expiry) and v1 (plaintext) files are discarded on sight.
+const DISK_CACHE_VERSION = 3;
 const MAX_DISK_CACHE_ENTRIES = 200;
 const DISK_CACHE_WRITE_DELAY_MS = 1200;
 
@@ -140,8 +188,14 @@ async function hydrateCache(): Promise<void> {
         if (parsed.version !== DISK_CACHE_VERSION || !parsed.entries) return;
         const now = Date.now();
         for (const [key, entry] of Object.entries(parsed.entries)) {
-          if (!entry || typeof entry.expiresAt !== 'number' || entry.expiresAt <= now) continue;
-          cache.set(key, entry.data, entry.expiresAt - now);
+          if (!entry || typeof entry.diskExpiresAt !== 'number' || entry.diskExpiresAt <= now) continue;
+          cache.setHydrated(key, {
+            data: entry.data,
+            expiresAt: typeof entry.expiresAt === 'number' ? entry.expiresAt : now,
+            diskExpiresAt: entry.diskExpiresAt,
+            memoryTtlMs: typeof entry.memoryTtlMs === 'number' ? entry.memoryTtlMs : 0,
+            accessSeq: 0,
+          });
         }
       } catch {
         // Missing or corrupt cache is harmless: fall back to a live fetch.
@@ -163,8 +217,8 @@ async function persistCache(): Promise<void> {
     const now = Date.now();
     const entries = cache
       .snapshot()
-      .filter(([, entry]) => entry.expiresAt > now)
-      .sort((a, b) => b[1].expiresAt - a[1].expiresAt)
+      .filter(([, entry]) => entry.diskExpiresAt > now)
+      .sort((a, b) => b[1].accessSeq - a[1].accessSeq)
       .slice(0, MAX_DISK_CACHE_ENTRIES);
     if (entries.length === 0) {
       await fsp.rm(diskCachePath(), { force: true }).catch(() => undefined);
@@ -207,9 +261,17 @@ async function cacheGet<T>(key: string): Promise<T | null> {
   return cache.get<T>(key);
 }
 
-function cacheSet<T>(key: string, data: T, ttlMs: number): void {
-  cache.set(key, data, ttlMs);
+function cacheSet<T>(key: string, data: T, ttlMs: number, diskTtlMs?: number): void {
+  cache.set(key, data, ttlMs, diskTtlMs);
   schedulePersist();
+}
+
+export function getStoreCacheStats(): { entries: number; bytes: number } {
+  return cache.stats();
+}
+
+export async function hydrateStoreCache(): Promise<void> {
+  await hydrateCache();
 }
 
 function cacheDelete(key: string): void {
@@ -292,7 +354,7 @@ export async function getHomeData(forceRefresh = false): Promise<HomeData> {
     discordUrl: parseSiteDiscordUrl(homeHtml),
   };
 
-  cacheSet(key, data, 5 * 60 * 1000);
+  cacheSet(key, data, 5 * 60 * 1000, 60 * 60 * 1000);
   return data;
 }
 
@@ -304,7 +366,7 @@ export async function getCatalog(query: CatalogQuery): Promise<CatalogResult> {
 
   const html = await fetchHtml(url);
   const result = parseCatalogHtml(html, page);
-  cacheSet(cacheKey, result, 3 * 60 * 1000);
+  cacheSet(cacheKey, result, 3 * 60 * 1000, 60 * 60 * 1000);
   return result;
 }
 
@@ -354,7 +416,9 @@ export async function getGameDetail(
     }
   }
 
-  cacheSet(key, detail, 10 * 60 * 1000);
+  // Disk window capped at 1h: detail pages carry signed mirror URLs that
+  // can expire, so longer persistence risks stale links after restart.
+  cacheSet(key, detail, 10 * 60 * 1000, 60 * 60 * 1000);
   return detail;
 }
 
@@ -385,7 +449,8 @@ async function fetchCommunity<T>(
   path: string,
   parse: (html: string) => T,
   ttlMs: number,
-  forceRefresh: boolean
+  forceRefresh: boolean,
+  diskTtlMs: number = ttlMs
 ): Promise<T> {
   const cacheKey = `community:${key}`;
   if (!forceRefresh) {
@@ -394,28 +459,28 @@ async function fetchCommunity<T>(
   }
   const html = await fetchHtml(`${LEWDZONE_BASE_URL}${path}`);
   const data = parse(html);
-  cacheSet(cacheKey, data, ttlMs);
+  cacheSet(cacheKey, data, ttlMs, diskTtlMs);
   return data;
 }
 
 export function getDevelopers(forceRefresh = false): Promise<DeveloperItem[]> {
-  return fetchCommunity('developers', '/developers/', parseDevelopersHtml, 30 * 60 * 1000, forceRefresh);
+  return fetchCommunity('developers', '/developers/', parseDevelopersHtml, 30 * 60 * 1000, forceRefresh, 24 * 60 * 60 * 1000);
 }
 
 export function getBlogPosts(forceRefresh = false): Promise<BlogPostItem[]> {
-  return fetchCommunity('blog', '/blog/', parseBlogHtml, 30 * 60 * 1000, forceRefresh);
+  return fetchCommunity('blog', '/blog/', parseBlogHtml, 30 * 60 * 1000, forceRefresh, 24 * 60 * 60 * 1000);
 }
 
 export function getAzGames(forceRefresh = false): Promise<AzGameEntry[]> {
-  return fetchCommunity('az', '/a-z-games/', parseAzGamesHtml, 60 * 60 * 1000, forceRefresh);
+  return fetchCommunity('az', '/a-z-games/', parseAzGamesHtml, 60 * 60 * 1000, forceRefresh, 7 * 24 * 60 * 60 * 1000);
 }
 
 export function getLeaderboard(forceRefresh = false): Promise<LeaderboardData> {
-  return fetchCommunity('leaderboard', '/leaderboard/', parseLeaderboardHtml, 10 * 60 * 1000, forceRefresh);
+  return fetchCommunity('leaderboard', '/leaderboard/', parseLeaderboardHtml, 10 * 60 * 1000, forceRefresh, 60 * 60 * 1000);
 }
 
 export function getCommunityLists(forceRefresh = false): Promise<ProfileListItem[]> {
-  return fetchCommunity('lists', '/lists/', parseProfileListsHtml, 30 * 60 * 1000, forceRefresh);
+  return fetchCommunity('lists', '/lists/', parseProfileListsHtml, 30 * 60 * 1000, forceRefresh, 24 * 60 * 60 * 1000);
 }
 
 /**
@@ -449,7 +514,7 @@ export async function getListGames(listRef: string): Promise<GameSummary[]> {
 
   const html = await fetchHtml(`${LEWDZONE_BASE_URL}${path}`);
   const games = parseProfileCollectionHtml(html);
-  if (games.length > 0) cacheSet(cacheKey, games, 5 * 60 * 1000);
+  if (games.length > 0) cacheSet(cacheKey, games, 5 * 60 * 1000, 60 * 60 * 1000);
   return games;
 }
 
@@ -487,7 +552,7 @@ export async function searchQuick(query: string): Promise<QuickSearchItem[]> {
       engine: String(g.engine || ''),
       developer: String(g.developer || ''),
     }));
-  cacheSet(cacheKey, items, 2 * 60 * 1000);
+  cacheSet(cacheKey, items, 2 * 60 * 1000, 30 * 60 * 1000);
   return items;
 }
 
@@ -506,7 +571,8 @@ export async function getVersionNotes(slug: string, versionId: number): Promise<
   const rawHtml = String(json?.html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/on[a-z]+\s*=\s*(['"]).*?\1/gi, '');
-  cacheSet(cacheKey, rawHtml, 10 * 60 * 1000);
+  // Version notes are immutable per version id — safe to persist for days.
+  cacheSet(cacheKey, rawHtml, 10 * 60 * 1000, 7 * 24 * 60 * 60 * 1000);
   return rawHtml;
 }
 
@@ -544,7 +610,7 @@ export async function getGameStats(slug: string): Promise<GameStatsSummary | nul
       downloadsTotal: Number(json?.stats?.downloads?.total || 0),
       downloadsLast30: Number(json?.stats?.downloads?.last30 || 0),
     };
-    cacheSet(cacheKey, summary, 5 * 60 * 1000);
+    cacheSet(cacheKey, summary, 5 * 60 * 1000, 60 * 60 * 1000);
     return summary;
   } catch {
     return null;
@@ -588,7 +654,7 @@ export async function getGameComments(
       repliesCount: Number(c.moreReplies || 0) + (Array.isArray(c.replies) ? c.replies.length : 0),
     }));
     const result = { comments, totalCount: Number(json.totalCount ?? comments.length) };
-    cacheSet(cacheKey, result, 3 * 60 * 1000);
+    cacheSet(cacheKey, result, 3 * 60 * 1000, 60 * 60 * 1000);
     return result;
   } catch {
     return { comments: [], totalCount: 0 };
