@@ -54,13 +54,13 @@
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "@vitejs/plugin-react": "^4.4.1",
+    "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
-    "electron": "^36.2.0",
+    "electron": "^45.6.2",
     "electron-builder": "^26.0.12",
     "sass": "^1.87.0",
-    "typescript": "^5.8.3",
-    "vite": "^6.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
     "wait-on": "^9.5.1"
   },
   "build": {
