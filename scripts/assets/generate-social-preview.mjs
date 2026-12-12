@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectRun, IS_WIN, log, ROOT_DIR, runScript } from '../_common.mjs';
 
-const ICON_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lewdzone-launcher-master.png');
+const ICON_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lz-launcher-master.png');
 const OUT_PNG = path.join(ROOT_DIR, '.github', 'social-preview.png');
 const SOCIAL_DIR = path.join(ROOT_DIR, '.github', 'branding', 'social');
 
@@ -155,7 +155,7 @@ try {
   # Bottom domain footer
   $footFont = New-Object System.Drawing.Font('Segoe UI', 11.5, [System.Drawing.FontStyle]::Bold)
   $footBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(148, 163, 184))
-  $g.DrawString('lewdzone-launcher.helix-origin.club', $footFont, $footBrush, 68, 534)
+  $g.DrawString('lz-launcher.helix-origin.club', $footFont, $footBrush, 68, 534)
 
   # Right column: brand feature panel (no UI screenshots by design)
   $cardX = 592

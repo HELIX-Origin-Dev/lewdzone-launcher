@@ -21,5 +21,5 @@ Because desktop game launchers interact with third-party cloud file hosts and co
 If you discover a security vulnerability (e.g., Zip-Slip bypass, contextBridge exposure, CSP flaw, or malicious redirect bypass in Safe Download View):
 
 - **Please do not open a public issue with exploit details.**
-- Use GitHub's **Private Vulnerability Reporting** ([Security Advisories](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/security/advisories/new)) once the repository is published, or contact the `HELIX-Origin-Dev` maintainers privately with reproduction steps and affected build.
+- Use GitHub's **Private Vulnerability Reporting** ([Security Advisories](https://github.com/HELIX-Origin-Dev/lz-launcher/security/advisories/new)) once the repository is published, or contact the `HELIX-Origin-Dev` maintainers privately with reproduction steps and affected build.
 - We aim to acknowledge reports within 72 hours and ship a patched release promptly.

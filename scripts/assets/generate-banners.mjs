@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectRun, IS_WIN, log, ROOT_DIR, runScript } from '../_common.mjs';
 
-const ICON_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lewdzone-launcher-master.png');
+const ICON_PNG = path.join(ROOT_DIR, '.github', 'branding', 'logo', 'lz-launcher-master.png');
 const BANNER_DIR = path.join(ROOT_DIR, '.github', 'branding', 'banners');
 
 // Brand-only banners: LZ mark, current product name, and a timeless tagline.
@@ -111,7 +111,7 @@ try {
 
       $footFont = New-Object System.Drawing.Font('Segoe UI', (10.5 * $u), [System.Drawing.FontStyle]::Bold)
       $footBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(244, 63, 94))
-      $g.DrawString('HELIX Origin   |   lewdzone-launcher.helix-origin.club', $footFont, $footBrush, (New-Object System.Drawing.RectangleF(0, (238 * $u), $W, (26 * $u))), $sfCenter)
+      $g.DrawString('HELIX Origin   |   lz-launcher.helix-origin.club', $footFont, $footBrush, (New-Object System.Drawing.RectangleF(0, (238 * $u), $W, (26 * $u))), $sfCenter)
       $footFont.Dispose(); $footBrush.Dispose(); $sfCenter.Dispose()
 
       $bmp.Save($t.File, [System.Drawing.Imaging.ImageFormat]::Png)

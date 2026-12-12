@@ -151,6 +151,6 @@
 
 !macro customInstall
   WriteRegStr SHCTX "${UNINSTALL_REGISTRY_KEY}" "Publisher" "HELIX Origin"
-  WriteRegStr SHCTX "${UNINSTALL_REGISTRY_KEY}" "URLInfoAbout" "https://lewdzone-launcher.helix-origin.club/"
-  WriteRegStr SHCTX "${UNINSTALL_REGISTRY_KEY}" "HelpLink" "https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues"
+  WriteRegStr SHCTX "${UNINSTALL_REGISTRY_KEY}" "URLInfoAbout" "https://lz-launcher.helix-origin.club/"
+  WriteRegStr SHCTX "${UNINSTALL_REGISTRY_KEY}" "HelpLink" "https://github.com/HELIX-Origin-Dev/lz-launcher/issues"
 !macroend

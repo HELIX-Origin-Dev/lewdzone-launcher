@@ -46,8 +46,8 @@ Android 8+ requires per-app permission to install APKs. When prompted, allow **I
 ## Reporting Issues
 
 - **Broken Game Links on LewdZone**: Use the **Report Broken Link** link on the Game Detail page to notify LewdZone's forum maintainers.
-- **Launcher Bugs or Feature Requests**: Open an issue on [GitHub Issues](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues/new/choose).
-- **Security Vulnerabilities**: Follow [SECURITY.md](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/blob/main/SECURITY.md) and use GitHub Private Vulnerability Reporting.
+- **Launcher Bugs or Feature Requests**: Open an issue on [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose).
+- **Security Vulnerabilities**: Follow [SECURITY.md](https://github.com/HELIX-Origin-Dev/lz-launcher/blob/main/SECURITY.md) and use GitHub Private Vulnerability Reporting.
 
 ### LewdZone Service Community
 
@@ -58,4 +58,4 @@ Android 8+ requires per-app permission to install APKs. When prompted, allow **I
   </a>
 </p>
 
-> **Important:** **LewdZone Launcher** is an independent third-party project and is **not associated with LewdZone at all**. **No support for LewdZone Launcher is provided in the official LewdZone Discord without their direct consent**—use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lewdzone-launcher/issues/new/choose) for all launcher support requests.
+> **Important:** **LewdZone Launcher** is an independent third-party project and is **not associated with LewdZone at all**. **No support for LewdZone Launcher is provided in the official LewdZone Discord without their direct consent**—use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose) for all launcher support requests.

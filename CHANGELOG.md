@@ -4,7 +4,11 @@ All notable changes to **LewdZone Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.1] - 2026-12-11
+
+### Changed
+- **Repository renamed `lewdzone-launcher` → `lz-launcher`** (org app-naming convention; the app itself was already named LZ Launcher). Docs now live at `lz-launcher.helix-origin.club`; GitHub redirects the old repo/URL paths. User data folders are unaffected (legacy `LewdZone Launcher`/`lewdzone-launcher` folders still migrate automatically).
+- **Custom-drawn LZ Launcher icon**: replaced the resized LewdZone site icon with a custom-generated geometric LZ monogram drawn in code by `scripts/assets/generate-icons.mjs` (org-standard frame with the cyan → indigo → crimson gradient blend, matching R34V Player), and regenerated the full branding kit from it — master/transparent mark, PNG/ICO/ICNS sets, public & mdBook favicons, installer art, social cards, and banners. The now-obsolete `scripts/assets/standardize-master-border.mjs` (which re-wrapped an external master) was removed; the generator draws the standard frame natively.
 
 ## [0.6.0] - 2026-12-11
 
@@ -113,7 +117,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - OS-encrypted local Host Credentials Vault (`safeStorage` DPAPI / Keychain / Secret Service) for optional Pixeldrain, Gofile, FileKnot, and Transfaze credentials.
 - Native Android Companion App (`capacitor.config.ts`, `android/`, `src/platform/`) reusing the shared React + Modular SCSS UI and shared HTML/transfer parsers, with responsive bottom navigation, `CapacitorHttp`, custom `LewdZoneNativePlugin` streaming downloader, modern `PackageInstaller.Session` APK installer, and mobile AdShield `SafeDownloadActivity`.
 - Branded desktop installers: Windows NSIS Setup + Portable (with custom `sidebar.bmp`/`header.bmp`, `installer.nsh`, and Defender-safe retry signing hook `win-sign.cjs`), macOS DMG + ZIP (with custom drag-to-Applications backdrop and Hardened Runtime), and Linux AppImage + DEB.
-- Modular `scripts/` (`.mjs` + `_common.mjs`) with `primary::secondary::trinary` commands, multi-OS GitHub Actions CI & signed Release workflows, and full modular mdBook User & Developer documentation published to `https://lewdzone-launcher.helix-origin.club/`.
+- Modular `scripts/` (`.mjs` + `_common.mjs`) with `primary::secondary::trinary` commands, multi-OS GitHub Actions CI & signed Release workflows, and full modular mdBook User & Developer documentation published to `https://lz-launcher.helix-origin.club/`.
 
 ### Security
 - Multi-layer **AdShield** combining EasyList/EasyPrivacy (`@ghostery/adblocker-electron`), custom LewdZone/file-host blocklists, hard pop-under kill, and navigation domain guards.
@@ -126,8 +130,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Propagated optional Credentials Vault cookies across multi-step FileKnot and Transfaze resolution requests.
 - Cleaned stale queue IDs on download removal/clear and unified all UI accent styles onto live `--lz-accent*` CSS custom properties.
 
-[Unreleased]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/HELIX-Origin-Dev/lewdzone-launcher/releases/tag/v0.1.0
+[Unreleased]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/releases/tag/v0.1.0

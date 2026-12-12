@@ -36,15 +36,17 @@ const collectionListeners = new Set<(collections: LibraryCollection[]) => void>(
 /**
  * Resolves OS-standard directories for roaming config vs local heavy storage:
  * - Windows:
- *     Config (Roaming): %APPDATA%\LewdZone Launcher\
- *     Games / Downloads / Cache (Local): %LOCALAPPDATA%\LewdZone Launcher\{Games,Downloads,Cache}
+ *     Config (Roaming): %APPDATA%\LZ Launcher\
+ *     Games / Downloads / Cache (Local): %LOCALAPPDATA%\LZ Launcher\{Games,Downloads,Cache}
  * - macOS:
- *     Config & Games: ~/Library/Application Support/LewdZone Launcher/
- *     Downloads & Cache: ~/Library/Caches/LewdZone Launcher/
+ *     Config & Games: ~/Library/Application Support/LZ Launcher/
+ *     Downloads & Cache: ~/Library/Caches/LZ Launcher/
  * - Linux (XDG Base Directory spec):
- *     Config: $XDG_CONFIG_HOME/lewdzone-launcher
- *     Games: $XDG_DATA_HOME/lewdzone-launcher/Games
- *     Downloads & Cache: $XDG_CACHE_HOME/lewdzone-launcher/{Downloads,Cache}
+ *     Config: $XDG_CONFIG_HOME/lz-launcher
+ *     Games: $XDG_DATA_HOME/lz-launcher/Games
+ *     Downloads & Cache: $XDG_CACHE_HOME/lz-launcher/{Downloads,Cache}
+ * (Legacy 'LewdZone Launcher' / 'lewdzone-launcher' folders are migrated
+ *  via LEGACY_* constants below; they must not be renamed.)
  */
 export function getStandardAppDirs(): {
   configDir: string;

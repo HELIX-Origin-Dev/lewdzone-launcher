@@ -120,7 +120,7 @@ jobs:
       - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: lewdzone-launcher-${{ matrix.label }}
+          name: lz-launcher-${{ matrix.label }}
           path: |
             release/*.exe
             release/*.dmg
