@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   ArrowDown,
   ArrowUp,
   Bell,
@@ -19,7 +20,8 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import type { AccentPreset, HostVaultSummary, PlatformFilter } from '@shared/types';
+import type { AccentPreset, HostVaultSummary, PlatformFilter, SevenZipStatus, ToolDownloadProgress } from '@shared/types';
+import { formatBytes } from '@shared/format';
 import { DEFAULT_MIRROR_PRIORITY, getHostMeta } from '@shared/hosts';
 import { LAUNCHER_ISSUES_URL, LEWDZONE_DISCORD_DISCLAIMER } from '@shared/links';
 import { useLauncher } from '@/context/LauncherContext';
@@ -95,13 +97,52 @@ export const SettingsPage: React.FC = () => {
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [sevenZipStatus, setSevenZipStatus] = useState<SevenZipStatus | null>(null);
+  const [sevenZipBusy, setSevenZipBusy] = useState(false);
+  const [sevenZipProgress, setSevenZipProgress] = useState<ToolDownloadProgress | null>(null);
 
   useEffect(() => {
     window.lz.vault
       .getSummary()
       .then(setVault)
       .catch(() => setVault(null));
+    let alive = true;
+    void window.lz.tools
+      .getSevenZipStatus()
+      .then((s) => alive && setSevenZipStatus(s))
+      .catch(() => {});
+    const unsubscribe = window.lz.tools.onSevenZipProgress((p) => setSevenZipProgress(p));
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
   }, []);
+
+  const downloadSevenZip = async () => {
+    if (sevenZipBusy) return;
+    setSevenZipBusy(true);
+    setSevenZipProgress(null);
+    try {
+      const status = await window.lz.tools.downloadSevenZip();
+      setSevenZipStatus(status);
+      notify('Full 7-Zip installed', 'success');
+    } catch (err: any) {
+      notify(err?.message || 'Failed to download 7-Zip', 'danger');
+    } finally {
+      setSevenZipBusy(false);
+    }
+  };
+
+  const sevenZipProgressText = (): string | null => {
+    if (!sevenZipProgress || !sevenZipBusy) return null;
+    if (sevenZipProgress.phase === 'download') {
+      return sevenZipProgress.totalBytes
+        ? `Downloading… ${formatBytes(sevenZipProgress.receivedBytes)} / ${formatBytes(sevenZipProgress.totalBytes)}`
+        : `Downloading… ${formatBytes(sevenZipProgress.receivedBytes)}`;
+    }
+    if (sevenZipProgress.phase === 'extract') return 'Extracting…';
+    return null;
+  };
 
   if (!settings) return null;
 
@@ -125,6 +166,34 @@ export const SettingsPage: React.FC = () => {
         <h1>Settings</h1>
         <p>Configure your LewdZone profile, game storage, Smart Install mirror ranking, AdShield, and default content filters.</p>
       </div>
+
+      <section className={styles.card}>
+        <h2>
+          <Archive size={16} /> Optional Tools
+        </h2>
+        <div className={styles.row}>
+          <div className={styles.rowInfo}>
+            <strong>7-Zip (full)</strong>
+            <span>
+              {!sevenZipStatus
+                ? 'Checking…'
+                : sevenZipStatus.available
+                  ? `Installed${sevenZipStatus.version ? ` v${sevenZipStatus.version}` : ''} (${
+                      sevenZipStatus.source === 'managed' ? 'app-managed download' : 'system install'
+                    }) — preferred extractor with full RAR/format support.`
+                  : 'Not installed — game archives extract with the bundled 7za (limited formats, no RAR decoding). Download the official portable build to enable full archive support.'}
+              {sevenZipProgressText() ? ` ${sevenZipProgressText()}` : ''}
+            </span>
+          </div>
+          <div className={styles.communityActions}>
+            {sevenZipStatus && !sevenZipStatus.available && (
+              <Button variant="secondary" size="sm" disabled={sevenZipBusy} onClick={() => void downloadSevenZip()}>
+                {sevenZipBusy ? 'Working…' : 'Download 7-Zip'}
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
 
       <section className={styles.card}>
         <h2>

@@ -14,7 +14,7 @@ flowchart TD
     Tier -->|"Tier 1: Native API / Direct"| Native["Direct Stream + Checksum + Resume"]
     Tier -->|"Tier 2: Turnstile / Human Check"| SafeView["AdShield Safe Download View"]
     SafeView -->|"User clicks download"| Capture["Intercept Download Stream"]
-    Native --> Extract["7za Extract + Anti Zip-Slip"]
+    Native --> Extract["7-Zip Extract + Anti Zip-Slip"]
     Capture --> Extract
     Extract --> Library["Add to Library & Ready to Launch"]
 ```
@@ -48,7 +48,7 @@ Hosts protected by Cloudflare Turnstile or interactive human verification (**Buz
 ## Smart Install & Split-Part Archives
 
 - **Smart Install Failover**: Ranks available mirrors for your platform using your **Mirror Priority** order, prefers Tier 1 native hosts, skips mirrors flagged as `quota` or `dead` in the current session, and automatically fails over to the next candidate if a download fails.
-- **Multi-Part Split Archives**: Large games split across `Part 1`, `Part 2`, ... are automatically grouped in the **Mirror Picker**. Clicking **Install All Parts** downloads every part sequentially and extracts the complete multi-volume archive using bundled `7za`.
+- **Multi-Part Split Archives**: Large games split across `Part 1`, `Part 2`, ... are automatically grouped in the **Mirror Picker**. Clicking **Install All Parts** downloads every part sequentially and extracts the complete multi-volume archive using the fullest available 7-Zip (Settings can download the official portable build for RAR/full-format support; bundled `7za` is the fallback).
 
 ---
 

@@ -64,6 +64,11 @@ interface LauncherContextValue {
   openGame: (slug: string) => void;
   goBack: () => void;
   canGoBack: boolean;
+  /** Stable identity of the current history entry (drives per-entry view state). */
+  routeUid: number;
+  /** Per-history-entry UI state (pagination, scroll, list selection) restored on Back. */
+  getViewState: (uid?: number) => Record<string, unknown>;
+  setViewState: (patch: Record<string, unknown>, uid?: number) => void;
 
   library: LibraryGame[];
   libraryBySlug: Map<string, LibraryGame>;
@@ -126,8 +131,10 @@ const DEFAULT_ADBLOCK: AdBlockStats = {
 const LauncherContext = createContext<LauncherContextValue | null>(null);
 
 export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [history, setHistory] = useState<Array<{ view: NavView; slug: string | null }>>([
-    { view: 'dashboard', slug: null },
+  const uidRef = useRef(1);
+  const viewStateRef = useRef(new Map<number, Record<string, unknown>>());
+  const [history, setHistory] = useState<Array<{ uid: number; view: NavView; slug: string | null }>>([
+    { uid: 1, view: 'dashboard', slug: null },
   ]);
   const [catalogQuery, setCatalogQuery] = useState<CatalogQuery>({
     page: 1,
@@ -270,6 +277,8 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
   }, [settings, library.length, notify]);
 
+  const routeUid = current.uid;
+
   const navigate = useCallback(
     (view: NavView, opts?: { slug?: string; catalogQuery?: CatalogQuery; communityTab?: CommunityTab }) => {
       if (opts?.communityTab) setCommunityTab(opts.communityTab);
@@ -280,7 +289,8 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         const nextSlug = opts?.slug ?? null;
         const last = prev[prev.length - 1];
         if (last.view === view && last.slug === nextSlug) return prev;
-        return [...prev.slice(-24), { view, slug: nextSlug }];
+        const uid = ++uidRef.current;
+        return [...prev.slice(-24), { uid, view, slug: nextSlug }];
       });
     },
     []
@@ -294,8 +304,26 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const goBack = useCallback(() => {
-    setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
+    setHistory((prev) => {
+      if (prev.length <= 1) return prev;
+      viewStateRef.current.delete(prev[prev.length - 1].uid);
+      return prev.slice(0, -1);
+    });
   }, []);
+
+  const getViewState = useCallback(
+    (uid?: number): Record<string, unknown> => viewStateRef.current.get(uid ?? routeUid) ?? {},
+    [routeUid]
+  );
+
+  const setViewState = useCallback(
+    (patch: Record<string, unknown>, uid?: number) => {
+      const targetUid = uid ?? routeUid;
+      const currentState = viewStateRef.current.get(targetUid) ?? {};
+      viewStateRef.current.set(targetUid, { ...currentState, ...patch });
+    },
+    [routeUid]
+  );
 
   const updateSettings = useCallback(
     async (patch: Partial<AppSettings>) => {
@@ -689,6 +717,9 @@ export const LauncherProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     openGame,
     goBack,
     canGoBack: history.length > 1,
+    routeUid,
+    getViewState,
+    setViewState,
     library,
     libraryBySlug,
     remoteFavoriteGames,

@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Download, ExternalLink, Eye, Gamepad2, List, RefreshCw, Star } from 'lucide-react';
 import type { GameSummary, ProfileListItem } from '@shared/types';
 import { isSlugTitle, normalizeGameSummary } from '@shared/gameSummary';
 import { useLauncher } from '@/context/LauncherContext';
+import { useRouteScrollRestoration } from '@/components/useRouteScrollRestoration';
 import { GameCover } from '@/components/GameCover';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -52,20 +53,45 @@ function gameMetaLine(game: GameSummary): string {
  * one click away via "Open on LewdZone".
  */
 export const ListGamesView: React.FC<ListGamesViewProps> = ({ item, onBack }) => {
-  const { notify, openGame, settings } = useLauncher();
+  const { notify, openGame, settings, routeUid, getViewState, setViewState } = useLauncher();
   const blur = Boolean(settings?.sfwBlurCovers);
+  // Capture the owning history entry (Profile/Community) at mount: after
+  // opening a game detail the top entry changes, and list state must
+  // keep saving against the list's own entry so Back restores it.
+  const uidRef = useRef(routeUid);
+  const saved = getViewState(routeUid);
   const [games, setGames] = useState<GameSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [sortMode, setSortMode] = useState<SortMode>('rank');
-  const [page, setPage] = useState(1);
-  const [selectedSlug, setSelectedSlug] = useState('');
+  const [sortMode, setSortMode] = useState<SortMode>(
+    saved.listSort === 'views' || saved.listSort === 'updated' || saved.listSort === 'rank'
+      ? saved.listSort
+      : 'rank'
+  );
+  const [page, setPage] = useState<number>(typeof saved.listPage === 'number' && saved.listPage > 0 ? saved.listPage : 1);
+  const [selectedSlug, setSelectedSlug] = useState<string>(typeof saved.listSelectedSlug === 'string' ? saved.listSelectedSlug : '');
+
+  useEffect(() => {
+    setViewState({ listSort: sortMode, listPage: page, listSelectedSlug: selectedSlug }, uidRef.current);
+  }, [sortMode, page, selectedSlug, setViewState]);
+
+  useRouteScrollRestoration(games.length > 0 && !loading);
+
+  const itemKey = `${item.id || ''}|${item.url || ''}`;
+  const prevItemKeyRef = useRef(itemKey);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError('');
-    setSelectedSlug('');
+    // Reset only when switching to a different list within this mount;
+    // a remount returning via Back keeps the restored page/selection.
+    if (prevItemKeyRef.current !== itemKey) {
+      prevItemKeyRef.current = itemKey;
+      setPage(1);
+      setSortMode('rank');
+      setSelectedSlug('');
+    }
     (async () => {
       try {
         const res = await window.lz.store.getListGames(item.url || item.id);

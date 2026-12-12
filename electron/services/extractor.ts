@@ -3,10 +3,32 @@ import fsp from 'fs/promises';
 import path from 'path';
 import sevenBin from '7zip-bin';
 import { getDirStatsInWorker, postProcessExtractInWorker } from '../workers/workerClient';
+import { SevenZipService } from './sevenZipService';
+import { getStandardAppDirs } from './store';
 
 function resolve7zaPath(): string {
   // Handle electron-builder ASAR unpacked path cleanly
   return sevenBin.path7za.replace('app.asar', 'app.asar.unpacked');
+}
+
+let sevenZipService: SevenZipService | null = null;
+function getSevenZipService(): SevenZipService {
+  if (!sevenZipService) {
+    sevenZipService = new SevenZipService(getStandardAppDirs().cacheDir);
+  }
+  return sevenZipService;
+}
+
+/**
+ * Extractor binary preference: managed full 7-Zip download, then a
+ * system full `7z`, then the bundled `7za`. The full binary decodes
+ * RAR archives that the limited standalone `7za` cannot.
+ */
+export async function resolveExtractorBinary(): Promise<string> {
+  const preferred = await getSevenZipService()
+    .resolveBinary()
+    .catch(() => null);
+  return preferred ?? resolve7zaPath();
 }
 
 export function isSupportedArchive(filePath: string): boolean {
@@ -21,8 +43,10 @@ export async function computeDirectorySize(dir: string): Promise<number> {
 }
 
 /**
- * Extracts `.zip`, `.7z`, `.rar`, or multi-part split archives via bundled `7za.exe`
- * with live percentage progress reporting and worker-thread Zip-Slip verification.
+ * Extracts `.zip`, `.7z`, `.rar`, or multi-part split archives via the
+ * fullest available 7-Zip binary (managed/system full `7z` preferred,
+ * bundled `7za` fallback) with live percentage progress reporting and
+ * worker-thread Zip-Slip verification.
  */
 export async function extractArchive(
   archivePath: string,
@@ -33,7 +57,7 @@ export async function extractArchive(
   }
 ): Promise<{ installDir: string; diskSizeBytes: number }> {
   await fsp.mkdir(destDir, { recursive: true });
-  const bin = resolve7zaPath();
+  const bin = await resolveExtractorBinary();
 
   await new Promise<void>((resolve, reject) => {
     // `x`: extract with full paths, `-y`: overwrite all, `-bsp1`: route progress percentage to stdout

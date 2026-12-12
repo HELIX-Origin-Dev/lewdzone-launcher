@@ -501,6 +501,7 @@ export interface LZLauncherAPI {
     getCommunityLists: (forceRefresh?: boolean) => Promise<ProfileListItem[]>;
     getListGames: (listRef: string) => Promise<GameSummary[]>;
     clearCache: () => Promise<void>;
+    getCacheStats: () => Promise<CacheStats>;
   };
   // LewdZone Per-User Profile & Auth
   auth: {
@@ -610,6 +611,11 @@ export interface LZLauncherAPI {
   system: {
     getHostOS: () => Promise<'win32' | 'darwin' | 'linux' | 'android' | 'other'>;
   };
+  tools: {
+    getSevenZipStatus: () => Promise<SevenZipStatus>;
+    downloadSevenZip: () => Promise<SevenZipStatus>;
+    onSevenZipProgress: (cb: (p: ToolDownloadProgress) => void) => () => void;
+  };
   android: {
     listDevices: () => Promise<{ available: boolean; devices: { serial: string; state: string; model?: string }[] }>;
     installApk: (slug: string, serial?: string) => Promise<{ ok: boolean; message: string }>;
@@ -619,6 +625,27 @@ export interface LZLauncherAPI {
     resetStats: () => Promise<AdBlockStats>;
     onUpdate: (cb: (stats: AdBlockStats) => void) => () => void;
   };
+}
+
+export interface CacheStats {
+  entries: number;
+  bytes: number;
+}
+
+export interface ManagedToolStatus {
+  available: boolean;
+  version: string | null;
+  source: 'managed' | 'system' | 'bundled' | null;
+  binaryPath: string | null;
+}
+
+export type SevenZipStatus = ManagedToolStatus;
+
+export interface ToolDownloadProgress {
+  phase: 'download' | 'extract' | 'done' | 'error';
+  receivedBytes: number;
+  totalBytes: number | null;
+  message?: string;
 }
 
 export type LewdZoneAPI = LZLauncherAPI;

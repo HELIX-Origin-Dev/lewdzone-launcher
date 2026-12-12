@@ -16,11 +16,11 @@ A clean, modern desktop game storefront, multi-host download manager, and game l
 
 ## Features
 
-- **Dashboard Command Center**: Library health, available updates, active downloads, and favorites at a glance, with quick actions, Continue Playing, community shortcuts, and live Popular / Recently Updated rails.
+- **Dashboard Command Center**: Library health, available updates, active downloads, favorites, library storage, and store-cache stats at a glance, with a Featured Spotlight hero, quick actions, Continue Playing, live downloads, community shortcuts, and Popular / Recently Updated / New Releases rails (the former Discover page is merged in here). Back from any game restores your exact list page, sort, and scroll position.
 - **Community Discovery**: In-app Developers, Member Lists, Blog & News, a filterable A–Z Index, and the LewdZone Leaderboard with the full points rules table.
 - **LewdZone Profiles & Session Login**: Optional sign-in with username/password **or** an imported browser session token, unlocking community mirrors plus Favorites, History, Lists, and Notifications in the Profile view.
 - **Update Center**: Review available updates, install now through save-preserving Smart Install, or schedule for later — due updates only notify, never install silently, and never touch a running game.
-- **Clean Desktop Storefront**: Browse LewdZone's 24,000+ game catalog with a polished dark storefront UI, Discover spotlights (Popular, Recently Updated, New Releases), full-res screenshot lightbox galleries, ratings, changelogs, and 1-click SFW cover blur.
+- **Clean Desktop Storefront**: Browse LewdZone's 24,000+ game catalog with a polished dark storefront UI, full-res screenshot lightbox galleries, ratings, changelogs, and 1-click SFW cover blur. Game archives extract with the fullest available 7-Zip (Settings can download the official portable build for RAR/full-format support; bundled `7za` remains the fallback).
 - **Full Catalog Filtering**: Search by keyword, Platform (`Windows`, `macOS`, `Linux`, `Android`), Engine (`Ren'Py`, `RPG Maker`, `Unity`, `Unreal Engine`, `HTML`, `Wolf RPG`, `Godot`, `Flash`), Status (`Finished`, `Ongoing`, `Demo`, `Onhold`, `Abandoned`), Sort order, and Include/Exclude Tags.
 - **Automated Transfer Resolution**: Decodes LewdZone `/go/#t=v1...` tokens and resolves destination URLs directly via `POST /go/api.php` — avoiding dodgy pop-under interstitial pages entirely and automatically sanitizing malformed `\r` / MEGA `/aff/...` URL artifacts.
 - **Two-Tier Multi-Host Download Engine**:
@@ -50,7 +50,7 @@ lz-launcher/
 │       ├── interactiveDownload.ts # Tier 2 ad-blocked Safe Download View modal
 │       ├── adblocker.ts      # Multi-layer EasyList + custom blocklist + popup killer
 │       ├── downloadManager.ts # Queue, streaming, failover, SHA-256/MD5 & install pipeline
-│       ├── extractor.ts      # Bundled 7za extraction + anti Zip-Slip verification
+│       ├── extractor.ts      # 7-Zip extraction (full 7z preferred, bundled 7za fallback) + anti Zip-Slip verification
 │       ├── gameLauncher.ts   # Engine-aware executable discovery, launch & playtime tracker
 │       ├── httpUtils.ts      # Shared HTTP/cookie/filename/security utilities
 │       └── store.ts          # Persistent local Library & Settings JSON store
@@ -58,7 +58,7 @@ lz-launcher/
     ├── styles/               # Modular SCSS design tokens, mixins, reset
     ├── context/              # Centralized LauncherContext state & IPC subscriptions
     ├── components/           # Reusable UI primitives (ui/) & storefront components
-    └── pages/                # Discover, Catalog, GameDetail, Library, Downloads, Settings
+    └── pages/                # Dashboard, Catalog, GameDetail, Library, Downloads, Settings
 ```
 
 ## Getting Started

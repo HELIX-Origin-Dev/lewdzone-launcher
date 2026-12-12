@@ -51,6 +51,13 @@ const api: LZLauncherAPI = {
       ipcRenderer.invoke('store:getCommunityLists', forceRefresh),
     getListGames: (listRef: string) => ipcRenderer.invoke('store:getListGames', listRef),
     clearCache: () => ipcRenderer.invoke('store:clearCache'),
+    getCacheStats: () => ipcRenderer.invoke('store:getCacheStats'),
+  },
+  tools: {
+    getSevenZipStatus: () => ipcRenderer.invoke('sevenzip:getStatus'),
+    downloadSevenZip: () => ipcRenderer.invoke('sevenzip:download'),
+    onSevenZipProgress: (cb: (p: import('../shared/types').ToolDownloadProgress) => void) =>
+      subscribe('sevenzip:progress', cb),
   },
   auth: {
     getState: () => ipcRenderer.invoke('auth:getState'),

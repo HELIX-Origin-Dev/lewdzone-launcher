@@ -35,13 +35,21 @@ const TABS: { id: CommunityTab; label: string; icon: React.ElementType }[] = [
 const AZ_PAGE_SIZE = 300;
 
 export const CommunityPage: React.FC = () => {
-  const { communityTab, setCommunityTab, openGame, settings, notify } = useLauncher();
+  const { communityTab, setCommunityTab, openGame, settings, notify, routeUid, getViewState, setViewState } =
+    useLauncher();
   const blur = Boolean(settings?.sfwBlurCovers);
   const tab = communityTab;
 
+  const saved = getViewState(routeUid);
   const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
   const [lists, setLists] = useState<ProfileListItem[]>([]);
-  const [selectedList, setSelectedList] = useState<ProfileListItem | null>(null);
+  const [selectedList, setSelectedList] = useState<ProfileListItem | null>(
+    (saved.selectedList as ProfileListItem | null) || null
+  );
+
+  useEffect(() => {
+    setViewState({ selectedList });
+  }, [selectedList, setViewState]);
   const [posts, setPosts] = useState<BlogPostItem[]>([]);
   const [az, setAz] = useState<AzGameEntry[]>([]);
   const [board, setBoard] = useState<LeaderboardData>({ topUsers: [], rules: [] });
