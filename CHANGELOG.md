@@ -4,7 +4,7 @@ All notable changes to **LewdZone Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.1] - 2026-12-11
 
 ### Changed
 - **Custom-drawn LZ Launcher icon**: replaced the resized LewdZone site icon with a custom-generated geometric LZ monogram drawn in code by `scripts/assets/generate-icons.mjs` (org-standard frame with the cyan → indigo → crimson gradient blend, matching R34V Player), and regenerated the full branding kit from it — master/transparent mark, PNG/ICO/ICNS sets, public & mdBook favicons, installer art, social cards, and banners. The now-obsolete `scripts/assets/standardize-master-border.mjs` (which re-wrapped an external master) was removed; the generator draws the standard frame natively.
