@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- **Node.js 20+** (tested through Node 26; CI runs Node 22 LTS)
+- **Node.js 20+** (tested through Node 26; CI runs Node 26 LTS)
 - **npm** (use `npm.cmd` in Windows PowerShell if script execution policy restricts `npm.ps1`)
 
 ---

@@ -1,6 +1,6 @@
 [book]
 title = "LZ Launcher Documentation"
-description = "Comprehensive user and developer documentation for LZ Launcher — cross-platform desktop storefront, multi-host download manager, game library, and Android companion."
+description = "Comprehensive user and developer documentation for LZ Launcher — cross-platform desktop storefront, multi-host download manager, and game library."
 authors = ["HELIX Origin"]
 language = "en"
 src = "docs"

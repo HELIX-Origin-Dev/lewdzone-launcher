@@ -17,18 +17,6 @@ mermaid-init.js
 *.tsbuildinfo
 coverage/
 
-# Android Capacitor generated/build outputs
-android/.gradle/
-android/.idea/
-android/*.iml
-android/app/*.iml
-android/build/
-android/app/build/
-android/app/release/
-android/local.properties
-android/app/src/main/assets/public/
-android/capacitor-cordova-android-plugins/
-
 # Secrets, environment files & signing material (never commit)
 .env
 .env.*

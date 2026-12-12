@@ -1,6 +1,6 @@
 /**
  * Runtime-agnostic LewdZone `/go/#t=v1...` transfer token utilities.
- * Shared across Electron (Node.js) and Capacitor Android (WebView).
+ * Shared by the Electron main process and renderer.
  */
 
 export interface TransferTokenPayload {
