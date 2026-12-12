@@ -6,7 +6,7 @@ LewdZone Launcher is designed from the ground up for privacy, safety against mal
 
 ## Built-In AdShield
 
-Every network session in the desktop app and the Android Safe Download View is protected by **AdShield**:
+Every network session in the desktop app is protected by **AdShield**:
 
 - **Network-Level Filtering**: Powered by EasyList & EasyPrivacy rules (`@ghostery/adblocker-electron`) combined with custom rules targeting LewdZone ad scripts, Clickadu rotating domains, JuicyAds, ExoClick, PopAds, and file-host ad overlays.
 - **Popup Killer**: Blocks `window.open` pop-unders and stealth tab-spawning scripts automatically.

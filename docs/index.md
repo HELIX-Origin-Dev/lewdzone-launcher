@@ -1,6 +1,6 @@
 # LZ Launcher Documentation
 
-**LZ Launcher** (formerly *LewdZone Launcher*) is an open-source, cross-platform game storefront, multi-host download manager, and game library launcher built for [LewdZone.com](https://lewdzone.com/). It replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop and Android interface — with optional LewdZone profile sign-in (username/password or an imported browser session token) to unlock community mirrors and sync favorites.
+**LZ Launcher** (formerly *LewdZone Launcher*) is an open-source, cross-platform game storefront, multi-host download manager, and game library launcher built for [LewdZone.com](https://lewdzone.com/). It replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop interface — with optional LewdZone profile sign-in (username/password or an imported browser session token) to unlock community mirrors and sync favorites.
 
 > **Live Documentation**: [https://lz-launcher.helix-origin.club/](https://lz-launcher.helix-origin.club/)  
 > **Source Repository**: [HELIX-Origin-Dev/lz-launcher](https://github.com/HELIX-Origin-Dev/lz-launcher)

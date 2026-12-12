@@ -14,7 +14,7 @@ The **Community** view (sidebar, or the Dashboard community panel) brings LewdZo
 - **A–Z Index**: the full `/a-z-games/` catalog (900+ titles) with instant client-side filtering. Clicking a title opens its Game Detail page in-app.
 - **Leaderboard**: ranked members with tier flairs plus the complete "how points are earned" rules table from `/leaderboard/`.
 
-Feeds are cached (10–60 minutes depending on volatility) and can be refreshed manually. Developer, list, blog, and member-profile cards open the matching LewdZone page in your browser; A–Z titles stay inside the app. On Android these feeds currently return empty states and are desktop-only.
+Feeds are cached (10–60 minutes depending on volatility) and can be refreshed manually. Developer, list, blog, and member-profile cards open the matching LewdZone page in your browser; A–Z titles stay inside the app.
 
 ---
 

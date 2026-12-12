@@ -1,6 +1,6 @@
 # Cross-OS Security, Signing & Release CI
 
-LewdZone Launcher enforces platform-appropriate security baselines across **Windows**, **macOS**, **Linux**, and **Android**, backed by automated GitHub Actions verification, code signing, and multi-OS release packaging.
+LewdZone Launcher enforces platform-appropriate security baselines across **Windows**, **macOS**, and **Linux**, backed by automated GitHub Actions verification, code signing, and multi-OS release packaging.
 
 ---
 
@@ -14,7 +14,6 @@ LewdZone Launcher enforces platform-appropriate security baselines across **Wind
 | **Windows** | `requestedExecutionLevel: "asInvoker"`, per-user NSIS install (`perMachine: false`), `setAppUserModelId`, DPAPI vault encryption, SHA-256 + RFC3161 Authenticode signing | `package.json`, `.github/workflows/release.yml` |
 | **macOS** | Hardened Runtime (`hardenedRuntime: true`), minimal `build/entitlements.mac.plist`, `LSMinimumSystemVersion: 12.0`, HTTPS-only ATS (`NSAllowsArbitraryLoads: false`), Keychain vault | `package.json`, `build/entitlements.mac.plist` |
 | **Linux** | Chromium sandbox preserved, owner-only `0700`/`0600` POSIX permissions on local vault/config files, clean `.desktop` metadata | `electron/services/credentialsVault.ts`, `package.json` |
-| **Android (11–16+)** | Scoped Storage, `PackageInstaller.Session`, explicit non-exported `ApkInstallReceiver`, HTTPS-only `network_security_config.xml`, backup exclusion, Edge-to-Edge hardened WebView | `android/app/src/main/**` |
 
 ---
 
@@ -22,7 +21,7 @@ LewdZone Launcher enforces platform-appropriate security baselines across **Wind
 
 ### 1. Continuous Integration (`ci.yml`)
 Runs on every push to `main` and every pull request:
-- Multi-OS matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`) on Node 22.
+- Multi-OS matrix (`ubuntu-latest`, `windows-latest`, `macos-latest`) on Node 26 LTS.
 - Runs `npm ci`, `npm run check::type`, and `npm run build::all`.
 
 ### 2. Multi-OS Signed Release Packaging (`release.yml`)
@@ -30,16 +29,14 @@ Triggered on `v*` tag pushes or manual `workflow_dispatch`:
 - **Desktop Matrix (`Windows`, `macOS`, `Linux`)**:
   - Authenticates checkout and release operations with `secrets.PAT_TOKEN` (falling back to `secrets.GITHUB_TOKEN`).
   - On **Windows**: decodes org secret `WINDOWS_CERTIFICATE` (base64 PFX) into `$RUNNER_TEMP`, verifies its thumbprint against `WINDOWS_CODESIGN_CERT_THUMBPRINT`, passes `WIN_CSC_LINK` + `WIN_CSC_KEY_PASSWORD` (`WINDOWS_CERTIFICATE_PASSWORD`) to `electron-builder`, verifies every output `.exe` via `Get-AuthenticodeSignature`, and removes the temporary `.pfx` in an `if: always()` cleanup step.
-- **Android Companion Job (`android-apk`)**:
-  - Runs on `ubuntu-latest` with Node 22 + Temurin JDK 21, executes `npm run build::package::android`, and uploads `release/*.apk`.
 - **Draft Release (`draft-release`)**:
-  - Aggregates Windows, macOS, Linux, and Android artifacts into a Draft GitHub Release with auto-generated release notes via `softprops/action-gh-release@v2` using `PAT_TOKEN`.
+  - Aggregates Windows, macOS, and Linux artifacts into a Draft GitHub Release with auto-generated release notes via `softprops/action-gh-release@v3` using `PAT_TOKEN`.
 
 ### 3. Documentation Site (`pages.yml`)
 Triggered on pushes touching `docs/**`, `book.toml`, or `.github/workflows/pages.yml` (plus `workflow_dispatch`):
 - Caches `mdbook` and `mdbook-mermaid` binaries.
 - Runs `mdbook-mermaid install .` and `mdbook build`.
-- Deploys `book/` via GitHub Actions Pages (`actions/configure-pages@v5`, `actions/upload-pages-artifact@v3`, `actions/deploy-pages@v4`) using `PAT_TOKEN` and OIDC permissions to `https://lz-launcher.helix-origin.club/`.
+- Deploys `book/` via GitHub Actions Pages (`actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`) using `PAT_TOKEN` and OIDC permissions to `https://lz-launcher.helix-origin.club/`.
 
 ---
 

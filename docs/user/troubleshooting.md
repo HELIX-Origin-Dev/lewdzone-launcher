@@ -31,10 +31,7 @@ Open **Settings → Storage & Cache** and click **Clear Storefront Cache** (or *
 
 ---
 
-## Android Companion
-
-### Android blocks APK installation after download
-Android 8+ requires per-app permission to install APKs. When prompted, allow **Install unknown apps** for **LewdZone Launcher**, then tap **Play / Install APK** again in your Library.
+## Android Games & ADB Sideloading
 
 ### Desktop ADB sideloading says "No ADB device found"
 1. Enable **Developer Options → USB Debugging** on your Android device.

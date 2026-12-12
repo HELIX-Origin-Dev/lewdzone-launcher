@@ -44,11 +44,11 @@ This document tracks the planned milestones and feature evolution for **LZ Launc
 
 ## Milestone 4 — Polish, Cross-Platform & Distribution *(Completed)*
 
-- [x] **Automated Release CI**: GitHub Actions workflows (`.github/workflows/ci.yml` + `release.yml`) for multi-OS TypeScript/Vite verification, Windows Authenticode-signed NSIS/Portable, macOS DMG/ZIP, Linux AppImage/DEB, and Android APK draft releases
+- [x] **Automated Release CI**: GitHub Actions workflows (`.github/workflows/ci.yml` + `release.yml`) for multi-OS TypeScript/Vite verification, Windows Authenticode-signed NSIS/Portable, macOS DMG/ZIP, and Linux AppImage/DEB draft releases (the former Android APK job was removed in v0.6.0)
 - [x] **System Tray & Background Downloads**: Tray icon with live menu, minimize-to-tray while downloads run, and native desktop notifications on install completion
 - [x] **Theme Accent Presets & Compact/List View Modes**: 5 live CSS-variable accent presets (`Crimson`, `LZ Cyan`, `Violet`, `Emerald`, `Amber`) plus Grid & Compact List toggle in Catalog and Library
 - [x] **Launch Privacy Lock & Boss Key**: Salted SHA-256 PIN lock screen on launch / on demand + global `Ctrl+Shift+B` Boss Key (instant cover blur & hide)
-- [x] **Native Android Companion App**: Capacitor Android wrapper (`android/`, `capacitor.config.ts`, `src/platform/`) reusing `src/` React + Modular SCSS UI and shared `shared/lewdzoneParser.ts` / `shared/transfer.ts`, with native `LewdZoneNativePlugin` streaming downloader, `FileProvider` APK install intent, installed package launcher, and ad-blocked `SafeDownloadActivity` WebView
+- [x] ~~**Native Android Companion App**~~ — **Removed in v0.6.0** (desktop-only focus). The Capacitor wrapper, its build/release job, and platform bridges were dropped; desktop support for Android *games* (`.apk` downloads + ADB sideloading to phones/emulators) is unaffected.
 
 ---
 
