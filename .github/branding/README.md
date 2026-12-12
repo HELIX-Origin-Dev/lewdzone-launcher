@@ -11,7 +11,7 @@ Official branding assets for **LZ Launcher** (in-app **LEWDZONE**) by **HELIX Or
 | Deep Obsidian | `#0B0A12` | Primary dark backdrop |
 | Wine Shadow | `#140C18` | Secondary gradient & surface depth |
 | Rose Crimson | `#F43F5E` | Primary accent, highlights & borders |
-| Electric Cyan | `#29B6D1` | Secondary brand accent (LZ mark) |
+| Helix Gradient | `#38BDF8` → `#818CF8` (52%) → `#F43F5E` | LZ monogram & frame border (custom-drawn, see below) |
 | Mint Active | `#4ADE80` | AdShield / status badges |
 | Light Ink | `#F8FAFC` | Primary headings & foreground text |
 
@@ -19,11 +19,13 @@ Official branding assets for **LZ Launcher** (in-app **LEWDZONE**) by **HELIX Or
 
 ### 1. Logos & Icons (`logo/`)
 
+The master icon is custom-drawn in code (geometric LZ monogram on the org-standard frame) — regenerate the whole set, including the transparent mark and social avatars, with `npm run assets::icons` (Windows, .NET System.Drawing).
+
 | File | Format / Sizes | Best Used For |
 | --- | --- | --- |
-| `logo/lewdzone-launcher-logo.svg` | Scalable SVG (`512x512` viewBox) | Web headers, docs favicons, embeds |
+| `logo/lewdzone-launcher-logo.svg` | Scalable vector SVG (custom-drawn LZ monogram, `1024x1024` viewBox) | Web headers, docs favicons, embeds |
 | `logo/lewdzone-launcher-master.png` | Lossless PNG (`1024x1024`, dark card) | High-DPI press & showcase assets |
-| `logo/lewdzone-launcher-mark-transparent.png` | Lossless PNG (`1024x1024`, transparent) | Overlays, compositing, watermarks |
+| `logo/lewdzone-launcher-mark-transparent.png` | Lossless PNG (`1024x1024`, transparent LZ mark only) | Overlays, compositing, watermarks |
 | `logo/lewdzone-launcher.ico` & `logo/favicon.ico` | Multi-frame ICO (`16`–`256` px) | Windows shortcuts, browser favicons |
 | `logo/png/lewdzone-launcher-{N}x{N}.png` | `16`, `24`, `32`, `48`, `64`, `128`, `180`, `192`, `256`, `512`, `1024` px | App icons, Apple touch icons, web manifests |
 

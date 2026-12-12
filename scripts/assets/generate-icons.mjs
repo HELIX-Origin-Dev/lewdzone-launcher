@@ -3,15 +3,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { IS_WIN, log, ROOT_DIR, runScript } from '../_common.mjs';
 
-const BRAND_LOGO_DIR = path.join(ROOT_DIR, '.github', 'branding', 'logo');
-const SOURCE_PNG = path.join(BRAND_LOGO_DIR, 'lewdzone-launcher-master.png');
-const SOURCE_SVG = path.join(BRAND_LOGO_DIR, 'lewdzone-launcher-logo.svg');
 const BUILD_ICONS_DIR = path.join(ROOT_DIR, 'build', 'icons');
 const PNG_OUT_DIR = path.join(BUILD_ICONS_DIR, 'png');
 const PUBLIC_ICONS_DIR = path.join(ROOT_DIR, 'public', 'icons');
 const DOCS_THEME_DIR = path.join(ROOT_DIR, 'theme');
+const BRAND_LOGO_DIR = path.join(ROOT_DIR, '.github', 'branding', 'logo');
+const BRAND_LOGO_PNG_DIR = path.join(BRAND_LOGO_DIR, 'png');
+const BRAND_SOCIAL_DIR = path.join(ROOT_DIR, '.github', 'branding', 'social');
+
+const SOURCE_SVG = path.join(BUILD_ICONS_DIR, 'icon.svg');
+const MASTER_PNG = path.join(BRAND_LOGO_DIR, 'lewdzone-launcher-master.png');
+const TRANSPARENT_MARK_PNG = path.join(BRAND_LOGO_DIR, 'lewdzone-launcher-mark-transparent.png');
 
 const ALL_SIZES = [16, 24, 32, 48, 64, 72, 96, 128, 144, 180, 192, 256, 384, 512, 1024];
+const BRAND_PNG_SIZES = [16, 24, 32, 48, 64, 128, 180, 192, 256, 512, 1024];
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
 
 const ICNS_ENTRIES = [
@@ -28,61 +33,151 @@ const ICNS_ENTRIES = [
   { type: 'ic10', size: 1024 },
 ];
 
-/**
- * Resizes master branding PNG into target sizes using native OS high-quality imaging:
- * - Windows: .NET System.Drawing HighQualityBicubic
- * - macOS: sips
- * - Linux: ImageMagick (convert)
- */
-function resizePngBatch(srcPath, outDir, sizes) {
-  fs.mkdirSync(outDir, { recursive: true });
+// Custom-drawn LZ monogram (not the LewdZone site icon): bold geometric L + Z
+// glyphs on the org-standard frame, filled with the same accent gradient as
+// the border. Glyph box: x 224..800, y 272..752, bar thickness 104 @1024.
+const BRAND_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#131627"/>
+      <stop offset="100%" stop-color="#090B12"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="52%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#F43F5E"/>
+    </linearGradient>
+  </defs>
+  <rect x="40" y="40" width="944" height="944" rx="220" fill="url(#bg)" stroke="url(#accent)" stroke-width="28"/>
+  <path d="M224 272 H328 V648 H488 V752 H224 Z M536 272 H800 V376 L656 648 H800 V752 H536 V648 L680 376 H536 Z" fill="url(#accent)"/>
+</svg>
+`;
 
-  if (IS_WIN) {
-    const sizeList = sizes.join(',');
-    const psScript = `
+function generateMasterAndSizesWindows(outDir, masterPng, transparentMarkPng, sizes) {
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.mkdirSync(path.dirname(masterPng), { recursive: true });
+  const sizeList = sizes.join(',');
+  const psScript = `
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
-$src = [System.Drawing.Image]::FromFile('${srcPath.replace(/'/g, "''")}')
-try {
-  foreach ($s in @(${sizeList})) {
-    $bmp = New-Object System.Drawing.Bitmap($s, $s, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.Clear([System.Drawing.Color]::Transparent)
-    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-    $g.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
-    $g.DrawImage($src, 0, 0, $s, $s)
-    $outFile = Join-Path '${outDir.replace(/'/g, "''")}' ("{0}x{0}.png" -f $s)
-    $bmp.Save($outFile, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose()
-    $bmp.Dispose()
-  }
-} finally {
-  $src.Dispose()
+$master = New-Object System.Drawing.Bitmap(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$g = [System.Drawing.Graphics]::FromImage($master)
+$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+$g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+$g.Clear([System.Drawing.Color]::Transparent)
+
+function New-RoundedRectPath([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
+  $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $d = $r * 2
+  $p.AddArc($x, $y, $d, $d, 180, 90)
+  $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
+  $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
+  $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
+  $p.CloseFigure()
+  return $p
 }
+
+function New-LzGlyphPaths {
+  $lPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $lPath.AddPolygon(@(
+    (New-Object System.Drawing.PointF(224, 272)),
+    (New-Object System.Drawing.PointF(328, 272)),
+    (New-Object System.Drawing.PointF(328, 648)),
+    (New-Object System.Drawing.PointF(488, 648)),
+    (New-Object System.Drawing.PointF(488, 752)),
+    (New-Object System.Drawing.PointF(224, 752))
+  ))
+  $zPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $zPath.AddPolygon(@(
+    (New-Object System.Drawing.PointF(536, 272)),
+    (New-Object System.Drawing.PointF(800, 272)),
+    (New-Object System.Drawing.PointF(800, 376)),
+    (New-Object System.Drawing.PointF(656, 648)),
+    (New-Object System.Drawing.PointF(800, 648)),
+    (New-Object System.Drawing.PointF(800, 752)),
+    (New-Object System.Drawing.PointF(536, 752)),
+    (New-Object System.Drawing.PointF(536, 648)),
+    (New-Object System.Drawing.PointF(680, 376)),
+    (New-Object System.Drawing.PointF(536, 376))
+  ))
+  return @($lPath, $zPath)
+}
+
+$rectPath = New-RoundedRectPath 40 40 944 944 220
+$bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+  (New-Object System.Drawing.Rectangle(40, 40, 944, 944)),
+  [System.Drawing.Color]::FromArgb(19, 22, 39),
+  [System.Drawing.Color]::FromArgb(9, 11, 18),
+  45
+)
+$g.FillPath($bgBrush, $rectPath)
+
+$accentBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+  (New-Object System.Drawing.Rectangle(40, 40, 944, 944)),
+  [System.Drawing.Color]::FromArgb(56, 189, 248),
+  [System.Drawing.Color]::FromArgb(244, 63, 94),
+  45
+)
+$blend = New-Object System.Drawing.Drawing2D.ColorBlend(3)
+$blend.Colors = @(
+  [System.Drawing.Color]::FromArgb(56, 189, 248),
+  [System.Drawing.Color]::FromArgb(129, 140, 248),
+  [System.Drawing.Color]::FromArgb(244, 63, 94)
+)
+$blend.Positions = @(0.0, 0.52, 1.0)
+$accentBrush.InterpolationColors = $blend
+
+$borderPen = New-Object System.Drawing.Pen($accentBrush, 28)
+$g.DrawPath($borderPen, $rectPath)
+
+$glyphPaths = New-LzGlyphPaths
+foreach ($glyphPath in $glyphPaths) {
+  $g.FillPath($accentBrush, $glyphPath)
+}
+
+$master.Save('${masterPng.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
+
+# Transparent LZ mark (glyph only, for overlays/compositing/watermarks)
+$mark = New-Object System.Drawing.Bitmap(1024, 1024, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$mg = [System.Drawing.Graphics]::FromImage($mark)
+$mg.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+$mg.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+$mg.Clear([System.Drawing.Color]::Transparent)
+foreach ($glyphPath in $glyphPaths) {
+  $mg.FillPath($accentBrush, $glyphPath)
+}
+$mark.Save('${transparentMarkPng.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
+$mg.Dispose()
+$mark.Dispose()
+
+foreach ($s in @(${sizeList})) {
+  $bmp = New-Object System.Drawing.Bitmap($s, $s, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $sg = [System.Drawing.Graphics]::FromImage($bmp)
+  $sg.Clear([System.Drawing.Color]::Transparent)
+  $sg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+  $sg.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+  $sg.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+  $sg.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+  $sg.DrawImage($master, 0, 0, $s, $s)
+  $outFile = Join-Path '${outDir.replace(/'/g, "''")}' ("{0}x{0}.png" -f $s)
+  $bmp.Save($outFile, [System.Drawing.Imaging.ImageFormat]::Png)
+  $sg.Dispose()
+  $bmp.Dispose()
+}
+
+foreach ($glyphPath in $glyphPaths) { $glyphPath.Dispose() }
+$borderPen.Dispose()
+$accentBrush.Dispose()
+$bgBrush.Dispose()
+$rectPath.Dispose()
+$g.Dispose()
+$master.Dispose()
 `;
-    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
-      stdio: 'inherit',
-    });
-    return;
-  }
-
-  for (const s of sizes) {
-    const outFile = path.join(outDir, `${s}x${s}.png`);
-    if (process.platform === 'darwin') {
-      execFileSync('sips', ['-z', String(s), String(s), srcPath, '--out', outFile], {
-        stdio: 'ignore',
-      });
-    } else {
-      execFileSync('convert', [srcPath, '-resize', `${s}x${s}`, outFile], { stdio: 'ignore' });
-    }
-  }
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+    stdio: 'inherit',
+  });
 }
 
-/**
- * Packs PNG frames into a standard multi-resolution Windows `.ico` container.
- */
 function buildIcoBuffer(pngEntries) {
   const count = pngEntries.length;
   const headerSize = 6;
@@ -115,9 +210,6 @@ function buildIcoBuffer(pngEntries) {
   return Buffer.concat([header, ...dirBuffers, ...dataBuffers]);
 }
 
-/**
- * Packs PNG frames into a standard Apple macOS `.icns` container.
- */
 function buildIcnsBuffer(entries) {
   const chunks = [];
   let totalSize = 8;
@@ -138,13 +230,28 @@ function buildIcnsBuffer(entries) {
 }
 
 runScript('Assets :: Generate Branding Icons', async () => {
-  if (!fs.existsSync(SOURCE_PNG)) {
-    throw new Error(`Master branding logo not found at ${SOURCE_PNG}`);
+  for (const d of [
+    BUILD_ICONS_DIR,
+    PNG_OUT_DIR,
+    PUBLIC_ICONS_DIR,
+    DOCS_THEME_DIR,
+    BRAND_LOGO_DIR,
+    BRAND_LOGO_PNG_DIR,
+    BRAND_SOCIAL_DIR,
+  ]) {
+    fs.mkdirSync(d, { recursive: true });
   }
 
-  log.step(`Resizing ${path.relative(ROOT_DIR, SOURCE_PNG)} to ${ALL_SIZES.length} PNG dimensions...`);
-  resizePngBatch(SOURCE_PNG, PNG_OUT_DIR, ALL_SIZES);
-  log.ok(`Generated PNG set in build/icons/png/ (${ALL_SIZES.join(', ')} px)`);
+  fs.writeFileSync(SOURCE_SVG, BRAND_SVG, 'utf8');
+  fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'lewdzone-launcher-logo.svg'), BRAND_SVG, 'utf8');
+  log.ok('Wrote SVG logos (build/icons/icon.svg + .github/branding/logo/lewdzone-launcher-logo.svg)');
+
+  if (IS_WIN) {
+    generateMasterAndSizesWindows(PNG_OUT_DIR, MASTER_PNG, TRANSPARENT_MARK_PNG, ALL_SIZES);
+    log.ok(`Generated master, transparent mark, and build/icons/png/ (${ALL_SIZES.join(', ')} px)`);
+  } else {
+    throw new Error('Icon generation script currently requires Windows System.Drawing.');
+  }
 
   // Primary 512x512 icon.png + source-512.png for Electron runtime & downstream generators
   fs.copyFileSync(path.join(PNG_OUT_DIR, '512x512.png'), path.join(BUILD_ICONS_DIR, 'icon.png'));
@@ -152,27 +259,15 @@ runScript('Assets :: Generate Branding Icons', async () => {
   log.ok('Wrote build/icons/icon.png & build/icons/source-512.png (512x512)');
 
   // Multi-frame Windows .ico
-  log.step(`Packing multi-resolution Windows icon.ico (${ICO_SIZES.join(', ')} px)...`);
-  const frames = ICO_SIZES.map((size) => ({
+  const icoFrames = ICO_SIZES.map((size) => ({
     size,
     data: fs.readFileSync(path.join(PNG_OUT_DIR, `${size}x${size}.png`)),
   }));
-  const icoBuf = buildIcoBuffer(frames);
+  const icoBuf = buildIcoBuffer(icoFrames);
   fs.writeFileSync(path.join(BUILD_ICONS_DIR, 'icon.ico'), icoBuf);
-  log.ok(`Wrote build/icons/icon.ico (${(icoBuf.length / 1024).toFixed(1)} KB)`);
-
-  // Sync the branding kit (logo/png sizes + ICOs) from the standardized master
-  const brandPngDir = path.join(BRAND_LOGO_DIR, 'png');
-  fs.mkdirSync(brandPngDir, { recursive: true });
-  for (const s of [16, 24, 32, 48, 64, 128, 180, 192, 256, 512, 1024]) {
-    fs.copyFileSync(
-      path.join(PNG_OUT_DIR, `${s}x${s}.png`),
-      path.join(brandPngDir, `lewdzone-launcher-${s}x${s}.png`)
-    );
-  }
   fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'lewdzone-launcher.ico'), icoBuf);
   fs.writeFileSync(path.join(BRAND_LOGO_DIR, 'favicon.ico'), icoBuf);
-  log.ok('Synced .github/branding/logo/png/ sizes and branding ICOs');
+  log.ok(`Wrote ICO containers (${(icoBuf.length / 1024).toFixed(1)} KB)`);
 
   // Multi-frame macOS .icns
   const icnsFrames = ICNS_ENTRIES.map(({ type, size }) => ({
@@ -183,8 +278,17 @@ runScript('Assets :: Generate Branding Icons', async () => {
   fs.writeFileSync(path.join(BUILD_ICONS_DIR, 'icon.icns'), icnsBuf);
   log.ok(`Wrote build/icons/icon.icns (${(icnsBuf.length / 1024).toFixed(1)} KB)`);
 
+  for (const s of BRAND_PNG_SIZES) {
+    fs.copyFileSync(
+      path.join(PNG_OUT_DIR, `${s}x${s}.png`),
+      path.join(BRAND_LOGO_PNG_DIR, `lewdzone-launcher-${s}x${s}.png`)
+    );
+  }
+  fs.copyFileSync(path.join(PNG_OUT_DIR, '512x512.png'), path.join(BRAND_SOCIAL_DIR, 'avatar-512x512.png'));
+  fs.copyFileSync(path.join(PNG_OUT_DIR, '1024x1024.png'), path.join(BRAND_SOCIAL_DIR, 'avatar-1024x1024.png'));
+  log.ok('Synced .github/branding/logo/png/, ICOs, and .github/branding/social/ avatars');
+
   // Public renderer icons (served by Vite into dist/icons/)
-  fs.mkdirSync(PUBLIC_ICONS_DIR, { recursive: true });
   const publicCopies = [
     ['16x16.png', 'favicon-16x16.png'],
     ['32x32.png', 'favicon-32x32.png'],
@@ -200,16 +304,11 @@ runScript('Assets :: Generate Branding Icons', async () => {
     fs.copyFileSync(path.join(PNG_OUT_DIR, srcName), path.join(PUBLIC_ICONS_DIR, dstName));
   }
   fs.writeFileSync(path.join(PUBLIC_ICONS_DIR, 'favicon.ico'), icoBuf);
-  if (fs.existsSync(SOURCE_SVG)) {
-    fs.copyFileSync(SOURCE_SVG, path.join(PUBLIC_ICONS_DIR, 'icon.svg'));
-  }
-  log.ok('Copied web & UI icons to public/icons/');
+  fs.copyFileSync(SOURCE_SVG, path.join(PUBLIC_ICONS_DIR, 'icon.svg'));
+  log.ok('Wrote public/icons/ web & UI icon set');
 
   // mdBook docs favicons
-  fs.mkdirSync(DOCS_THEME_DIR, { recursive: true });
   fs.copyFileSync(path.join(PNG_OUT_DIR, '32x32.png'), path.join(DOCS_THEME_DIR, 'favicon.png'));
-  if (fs.existsSync(SOURCE_SVG)) {
-    fs.copyFileSync(SOURCE_SVG, path.join(DOCS_THEME_DIR, 'favicon.svg'));
-  }
+  fs.copyFileSync(SOURCE_SVG, path.join(DOCS_THEME_DIR, 'favicon.svg'));
   log.ok('Wrote mdBook docs favicons to theme/');
 });
