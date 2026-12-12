@@ -1,6 +1,6 @@
-# Cross-OS Security, Signing & Release CI
+﻿# Cross-OS Security, Signing & Release CI
 
-LewdZone Launcher enforces platform-appropriate security baselines across **Windows**, **macOS**, and **Linux**, backed by automated GitHub Actions verification, code signing, and multi-OS release packaging.
+LZ Launcher enforces platform-appropriate security baselines across **Windows**, **macOS**, and **Linux**, backed by automated GitHub Actions verification, code signing, and multi-OS release packaging.
 
 ---
 

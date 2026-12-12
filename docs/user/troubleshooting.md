@@ -1,4 +1,4 @@
-# Troubleshooting & FAQ
+﻿# Troubleshooting & FAQ
 
 ---
 
@@ -11,7 +11,7 @@ Cloud hosts like Pixeldrain (free daily transfer cap) and MEGA enforce IP-based 
 - **Optional Vault**: If you have a Pixeldrain API key, Gofile token, or FileKnot/Transfaze session cookie, add it in **Settings → Host Credentials Vault**.
 
 ### Safe Download View opens for Buzzheavier / MediaFire / Vikingfile
-This is expected behavior. These hosts enforce Cloudflare Turnstile or interactive human verification, which LewdZone Launcher respects rather than attempting to bypass. Complete the check and click the host's download button inside the ad-blocked window—the launcher will intercept the stream automatically.
+This is expected behavior. These hosts enforce Cloudflare Turnstile or interactive human verification, which LZ Launcher respects rather than attempting to bypass. Complete the check and click the host's download button inside the ad-blocked window—the launcher will intercept the stream automatically.
 
 ### A split-part game failed partway through
 Open **Choose Mirror**, locate the split archive group (e.g., `Part 1`–`Part 4`), and click **Install All Parts**. If one host fails on a specific part, try another host offering the same split set.
@@ -55,4 +55,4 @@ Open **Settings → Storage & Cache** and click **Clear Storefront Cache** (or *
   </a>
 </p>
 
-> **Important:** **LewdZone Launcher** is an independent third-party project and is **not associated with LewdZone at all**. **No support for LewdZone Launcher is provided in the official LewdZone Discord without their direct consent**—use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose) for all launcher support requests.
+> **Important:** **LZ Launcher** is an independent third-party project and is **not associated with LewdZone at all**. **No support for LZ Launcher is provided in the official LewdZone Discord without their direct consent**—use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose) for all launcher support requests.

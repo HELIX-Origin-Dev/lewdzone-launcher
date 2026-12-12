@@ -1,6 +1,6 @@
-# Downloads, Mirrors & Cloud Hosts
+﻿# Downloads, Mirrors & Cloud Hosts
 
-LewdZone hosts all game archives on external cloud storage providers behind a `/go/` transfer interstitial. LewdZone Launcher automates transfer resolution, eliminates pop-under ads, ranks mirrors intelligently, and extracts archives straight into your library.
+LewdZone hosts all game archives on external cloud storage providers behind a `/go/` transfer interstitial. LZ Launcher automates transfer resolution, eliminates pop-under ads, ranks mirrors intelligently, and extracts archives straight into your library.
 
 ---
 

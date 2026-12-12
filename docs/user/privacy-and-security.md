@@ -1,6 +1,6 @@
-# Privacy, AdShield & Customization
+﻿# Privacy, AdShield & Customization
 
-LewdZone Launcher is designed from the ground up for privacy, safety against malicious file-host ads, and clean personalization.
+LZ Launcher is designed from the ground up for privacy, safety against malicious file-host ads, and clean personalization.
 
 ---
 
@@ -34,7 +34,7 @@ Press **`Ctrl+Shift+B`** (`Cmd+Shift+B` on macOS) from anywhere on your desktop 
 
 ## System Tray & Background Downloads
 
-On desktop, LewdZone Launcher installs a System Tray icon with quick controls (**Show Launcher**, **Active Downloads**, **Toggle Cover Blur**, **Lock Now**, **Boss Key**, **Quit**):
+On desktop, LZ Launcher installs a System Tray icon with quick controls (**Show Launcher**, **Active Downloads**, **Toggle Cover Blur**, **Lock Now**, **Boss Key**, **Quit**):
 
 - Enable **Minimize to Tray** in Settings to keep the launcher running quietly in the background.
 - If downloads are actively running when you close the main window, the launcher automatically hides to the tray instead of interrupting your downloads.

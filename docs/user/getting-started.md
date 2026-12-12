@@ -1,6 +1,6 @@
-# Getting Started & Installation
+﻿# Getting Started & Installation
 
-LewdZone Launcher works out of the box with **no account or sign-in required**. All storefront data is fetched directly from [LewdZone.com](https://lewdzone.com/), while your library, collections, settings, and save backups stay strictly on your own device.
+LZ Launcher works out of the box with **no account or sign-in required**. All storefront data is fetched directly from [LewdZone.com](https://lewdzone.com/), while your library, collections, settings, and save backups stay strictly on your own device.
 
 ---
 
@@ -19,26 +19,26 @@ LewdZone Launcher works out of the box with **no account or sign-in required**. 
 Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/lz-launcher/releases) page.
 
 ### Windows
-- **NSIS Installer (Recommended)**: Run `LewdZone Launcher Setup.exe`. The installer installs cleanly into your per-user local directory without requiring Administrator elevation and creates Start Menu and optional Desktop shortcuts.
+- **NSIS Installer (Recommended)**: Run the `LZ-Launcher-*-win-x64-setup.exe` installer. It installs cleanly into your per-user local directory without requiring Administrator elevation and creates Start Menu and optional Desktop shortcuts.
 - **Portable**: Run the portable `.exe` directly from any writable folder.
 
 ### macOS
-- Open the `.dmg` disk image (or extract the `.zip`) and drag **LewdZone Launcher.app** into your `Applications` folder.
+- Open the `.dmg` disk image (or extract the `.zip`) and drag **LZ Launcher.app** into your `Applications` folder.
 
 ### Linux
-- **AppImage**: Mark executable (`chmod +x LewdZone-Launcher-*.AppImage`) and run directly.
+- **AppImage**: Mark executable (`chmod +x LZ-Launcher-*.AppImage`) and run directly.
 - **Debian / Ubuntu (`.deb`)**: Install with `sudo apt install ./LZ-Launcher-*-linux-*.deb`.
 
 ---
 
 ## Where Your Files Are Stored
 
-LewdZone Launcher strictly follows each operating system's standard application data layout and **never clutters your `Documents` folder**.
+LZ Launcher strictly follows each operating system's standard application data layout and **never clutters your `Documents` folder**.
 
 | Operating System | Roaming Config & Metadata | Games, Downloads, Cache & Save Backups |
 | --- | --- | --- |
-| **Windows** | `%APPDATA%\LewdZone Launcher\` | `%LOCALAPPDATA%\LewdZone Launcher\{Games,Downloads,Cache,Backups}` |
-| **macOS** | `~/Library/Application Support/LewdZone Launcher/` | `~/Library/Application Support/LewdZone Launcher/Games` & `~/Library/Caches/LewdZone Launcher/` |
+| **Windows** | `%APPDATA%\LZ Launcher\` | `%LOCALAPPDATA%\LZ Launcher\{Games,Downloads,Cache,Backups}` |
+| **macOS** | `~/Library/Application Support/LZ Launcher/` | `~/Library/Application Support/LZ Launcher/Games` & `~/Library/Caches/LZ Launcher/` |
 | **Linux (XDG)** | `$XDG_CONFIG_HOME/lz-launcher/` | `$XDG_DATA_HOME/lz-launcher/` & `$XDG_CACHE_HOME/lz-launcher/` |
 
 > **Tip**: You can customize both the **Library Directory** and **Downloads Directory** at any time from **Settings → Storage & Paths** on desktop.

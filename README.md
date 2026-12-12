@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src=".github/branding/banners/readme-banner-1280x320.png" alt="LZ Launcher Banner" width="100%" />
 </p>
 
@@ -103,4 +103,4 @@ This is an independent, open-source third-party desktop client built to provide 
   <a href="https://discord.com/invite/yWuYPHM"><img src="https://img.shields.io/badge/Join%20LewdZone%20Discord-Official%20Server-5865F2?style=plastic&amp;labelColor=090b12&amp;logo=discord&amp;logoColor=white" alt="Join Official LewdZone Discord" height="22" /></a>
 </p>
 
-> **Support Notice:** We are not associated with LewdZone at all, and **no support for LewdZone Launcher will be provided in the official LewdZone Discord without their direct consent**. The invite link above is included solely because this project provides a launcher for their service. For launcher bugs, questions, or feature requests, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose).
+> **Support Notice:** We are not associated with LewdZone at all, and **no support for LZ Launcher will be provided in the official LewdZone Discord without their direct consent**. The invite link above is included solely because this project provides a launcher for their service. For launcher bugs, questions, or feature requests, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose).

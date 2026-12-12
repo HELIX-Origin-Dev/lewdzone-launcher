@@ -1,4 +1,4 @@
-# Scraping & Transfer Protocol
+﻿# Scraping & Transfer Protocol
 
 LewdZone runs a WordPress custom post type (`lz_games`, 24,200+ titles) served as LiteSpeed-cached HTML (`HTTP 200`). Because `/wp-json/wp/v2/posts` only exposes a handful of blog posts, the launcher parses structured storefront HTML directly through `shared/lewdzoneParser.ts`.
 
@@ -48,7 +48,7 @@ The middle `<base64url-json>` segment is unencrypted JSON metadata (`h` host, `p
 
 ```mermaid
 sequenceDiagram
-    participant App as LewdZone Launcher
+    participant App as LZ Launcher
     participant API as POST lewdzone.com/go/api.php
     App->>API: {"action": "start", "token": "v1..."}
     API-->>App: {"ok": true, "ticket": "...", "wait": 3 or 9, "own": 1|0, "captcha": 0|1}

@@ -1,6 +1,6 @@
-# Game Library, Saves & Mods
+﻿# Game Library, Saves & Mods
 
-The **Library** is your unified launcher for every game downloaded through LewdZone Launcher or imported locally from your disk.
+The **Library** is your unified launcher for every game downloaded through LZ Launcher or imported locally from your disk.
 
 ---
 

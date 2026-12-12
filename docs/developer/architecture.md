@@ -1,6 +1,6 @@
-# System Architecture
+﻿# System Architecture
 
-LewdZone Launcher is structured around **strict modularity** and **single-source-of-truth shared logic** so the React renderer and Electron main process reuse the exact same types, host metadata, HTML parsers, and transfer token utilities without duplication.
+LZ Launcher is structured around **strict modularity** and **single-source-of-truth shared logic** so the React renderer and Electron main process reuse the exact same types, host metadata, HTML parsers, and transfer token utilities without duplication.
 
 ---
 

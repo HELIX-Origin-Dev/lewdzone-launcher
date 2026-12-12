@@ -1,6 +1,6 @@
-# Storefront & Discovery
+﻿# Storefront & Discovery
 
-LewdZone Launcher transforms LewdZone's 24,200+ title catalog into a fast, native storefront with instant filtering, high-resolution screenshot galleries, and zero site ads.
+LZ Launcher transforms LewdZone's 24,200+ title catalog into a fast, native storefront with instant filtering, high-resolution screenshot galleries, and zero site ads.
 
 ---
 
